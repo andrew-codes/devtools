@@ -150,6 +150,9 @@ in
       "logi-options+"
       "lens"
       "zed"
+      # CodeQL CLI; personal only. nixpkgs' codeql is Linux-only, so the cask is
+      # the only macOS route. Lets agents run `codeql` locally before a PR.
+      "codeql"
       # The font everything renders in. A cask, not nixpkgs: home-manager's copy
       # lands in a nested ~/Library/Fonts/HomeManager folder macOS never indexed.
       "font-hack-nerd-font"

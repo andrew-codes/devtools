@@ -76,7 +76,7 @@ Not every machine gets the same tools: a work machine may not be allowed 1Passwo
 | Profile | What it is |
 | --- | --- |
 | `personal` | Everything in this repo. The default whenever nothing selects a profile, so existing machines behave as before. |
-| `work` | The base without 1Password and its CLI, gitops, telepresence, Dynamic Wallpaper Library, fluxcd and kubeseal, and with firstmate taken from the `andrew-codes` fork (see [Fork tools](#fork-tools-work-profile)). |
+| `work` | The base without 1Password and its CLI, gitops, telepresence, CodeQL, Dynamic Wallpaper Library, fluxcd and kubeseal, and with firstmate taken from the `andrew-codes` fork (see [Fork tools](#fork-tools-work-profile)). |
 
 The overlay lives in `profiles.nix` (and is repeated by hand in `setup/windows.sh`, since Nix cannot run there). The `work` profile also drops everything that existed only to serve 1Password: the `SSH_AUTH_SOCK` override, the `~/.1password/agent.sock` link, the `~/.config/1Password/ssh/agent.toml` link, the `op-ssh-sign` signer and `core.sshCommand` pin in the OS-specific git config, the 1Password `IdentityAgent` in the OS-specific ssh config, and on Windows the OpenSSH client step and 1Password signing step.
 
