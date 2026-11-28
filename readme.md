@@ -84,6 +84,8 @@ Commit signing stays on for both: `commit.gpgsign` and `gpg.format = ssh` are in
 
 **Choosing a profile.** `setup.sh`, `setup/macOS.sh`, `setup/windows.sh` and `rebuild.sh` all accept `--profile personal|work` and reject anything else. The choice is written to `~/.config/devtools/profile` (outside the repo, one word) and read back when no flag is given; with neither, it is `personal`. On macOS `rebuild.sh` builds the flake output for that profile -- `mac-personal` or `mac-work`; plain `mac` is kept and is the personal one.
 
+On Apple silicon, `personal` also installs Rosetta 2 (a `postActivation` step in `configuration.nix`, skipped when already present and never fatal), because the CodeQL CLI's build tracer is an x86_64 binary. `work` has no CodeQL and so no Rosetta.
+
 A profile only controls what gets installed and configured. Switching a machine from `personal` to `work` does not uninstall anything that is already there (Homebrew cleanup stays `none`), and a `gpg.ssh.program` that `personal` wrote into `~/.gitconfig.local` on Windows needs removing by hand (setup warns).
 
 #### no-mistakes (fork release binary)
