@@ -56,8 +56,11 @@ echo "==> Step 4: trust Homebrew taps with something installed from them"
 # first-ever run brew doesn't exist yet, so this is a no-op; on a re-run
 # it keeps darwin-rebuild from skipping taps behind out-of-band installs.
 if command -v brew >/dev/null 2>&1; then
-  { brew list --full-name; brew list --cask --full-name; } 2>/dev/null \
-    | grep '/' \
+  # `grep` exits 1 when nothing came from a third-party tap, and `brew list`
+  # can fail too (no casks); under `set -eo pipefail` either would end the
+  # whole setup silently here. Nothing to trust is not an error.
+  { { brew list --full-name; brew list --cask --full-name; } 2>/dev/null || true; } \
+    | { grep '/' || true; } \
     | sed -E 's#(.*)/[^/]+$#\1#' \
     | sort -u \
     | while read -r tap; do
