@@ -39,9 +39,13 @@ let
       # setup/fork-tools.sh. no-mistakes is not part of this: every profile
       # installs it from the fork's releases.
       forkTools ? false
+    , # Rosetta 2 on Apple silicon, installed by configuration.nix's
+      # postActivation. Only the CodeQL CLI needs it (its build tracer is an
+      # x86_64 binary), so a profile without the codeql cask does not get it.
+      rosetta ? true
     }: {
       remove = noRemovals // remove;
-      inherit onePassword forkTools;
+      inherit onePassword forkTools rosetta;
     };
 
   overlays = {
@@ -50,6 +54,7 @@ let
     work = mkProfile {
       onePassword = false;
       forkTools = true;
+      rosetta = false;
       remove = {
         brews = [
           "weaveworks/tap/gitops"

@@ -1,4 +1,4 @@
-{ user, uid, profile, pkgs, ... }:
+{ user, uid, profile, pkgs, lib, ... }:
 
 let
   profiles = import ./profiles.nix;
@@ -70,6 +70,17 @@ in
   # Raycast replaces Spotlight search, so keep Spotlight's own indexing off.
   system.activationScripts.postActivation.text = ''
     mdutil -i off -d / >/dev/null
+  '' + lib.optionalString overlay.rosetta ''
+
+    # Rosetta 2, for the CodeQL CLI (its build tracer is x86_64). Apple silicon
+    # only, and only when its runtime is not already installed (oahd is on
+    # demand, so the file is the steadier check).
+    # Never fails the rebuild: offline or a declined license just warns.
+    if [ "$(/usr/bin/uname -m)" = arm64 ] && [ ! -e /Library/Apple/usr/libexec/oah/libRosettaRuntime ]; then
+      /usr/sbin/softwareupdate --install-rosetta --agree-to-license \
+        || echo "warning: could not install Rosetta; CodeQL's build tracer needs it" >&2
+    fi
+  '' + ''
 
     # user.signingkey and user.email are machine-specific (each dev machine has
     # its own SSH signing key, and this repo is public so the address is not
