@@ -34,7 +34,7 @@ The macOS script:
 
 1. Installs [Determinate Nix](https://determinate.systems/) if `nix` is not already present.
 2. Symlinks the repo to `~/.dotfiles`, which every config path resolves through.
-3. Offers to rewrite the `user = "..."` line in `flake.nix` to match your macOS username.
+3. Offers to rewrite the `user = "..."` line in `flake.nix` to match your macOS username, and sets its `uid = ...` line to this account's `id -u` (home-manager refuses to activate when they differ).
 4. Trusts the Homebrew taps that already have something installed from them, so out-of-band installs survive later rebuilds. On a first-ever run there is no `brew` yet, so this is a no-op.
 5. Acquires the Mac App Store apps listed in `mas-apps.nix` that the profile keeps, with `mas get`, then waits for each to land on disk.
 6. Runs the first `darwin-rebuild switch` against the flake's `mac-<profile>` output.
