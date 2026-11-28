@@ -61,6 +61,7 @@ let
           "1password-cli"
           "claude"
           "chatgpt"
+          "codeql"
         ];
         masApps = [ "Dynamic Wallpaper Library" ];
         packages = [ "kubeseal" "fluxcd" ];
