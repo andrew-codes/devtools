@@ -19,6 +19,11 @@
       # The one username line to change if this isn't your machine.
       # bootstrap.sh offers to rewrite this for you if your macOS username differs.
       user = "andrew";
+      # That account's numeric uid (`id -u`). 501 is the first admin account on
+      # any Mac; setup/macOS.sh rewrites this line when the real one differs
+      # (a second account created first gets 502, and home-manager's activation
+      # refuses with "UID is ..., expected ..." when it doesn't match).
+      uid = 501;
 
       profiles = import ./profiles.nix;
 
@@ -27,7 +32,7 @@
       # evaluation stays pure: nothing here reads a file, and the machine's
       # recorded profile is only used to pick which output to build.
       mkDarwin = profile: nix-darwin.lib.darwinSystem {
-        specialArgs = { inherit user profile; };
+        specialArgs = { inherit user uid profile; };
         modules = [
           ./configuration.nix
           nix-homebrew.darwinModules.nix-homebrew
@@ -40,7 +45,7 @@
             # ~/.zshrc, ~/.gitconfig, etc. Move the existing file aside as
             # <name>.bak instead of failing.
             home-manager.backupFileExtension = "bak";
-            home-manager.extraSpecialArgs = { inherit user profile; };
+            home-manager.extraSpecialArgs = { inherit user uid profile; };
             home-manager.users.${user} = import ./home.nix;
           }
         ];

@@ -49,6 +49,22 @@ else
   echo "    flake.nix already matches \"$REAL_USER\", nothing to do."
 fi
 
+# The same flake.nix carries this account's numeric uid. home-manager's
+# activation stops with "UID is ..., expected ..." when it differs from the
+# real one, which it does on any Mac whose first account isn't this user's.
+REAL_UID="$(id -u)"
+FLAKE_UID="$(sed -nE 's/^[[:space:]]*uid = ([0-9]+);.*/\1/p' "$SCRIPT_DIR/flake.nix" | head -n1)"
+if [ -z "$FLAKE_UID" ]; then
+  echo "    Could not find the single \"uid = \" line in flake.nix."
+  echo "    Set it to the output of \`id -u\` yourself before continuing."
+  exit 1
+elif [ "$FLAKE_UID" != "$REAL_UID" ]; then
+  sed -i '' -E "s/^([[:space:]]*uid = )[0-9]+(;.*)/\1${REAL_UID}\2/" "$SCRIPT_DIR/flake.nix"
+  echo "    flake.nix had uid $FLAKE_UID, but this account's is $REAL_UID; updated. Review with: git diff flake.nix"
+else
+  echo "    flake.nix already has uid $REAL_UID, nothing to do."
+fi
+
 echo "==> Step 4: trust Homebrew taps with something installed from them"
 # Homebrew 6+ ignores formulae/casks from any third-party tap until it's
 # explicitly trusted. Only trust taps that actually have something

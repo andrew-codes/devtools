@@ -1,4 +1,4 @@
-{ user, profile, pkgs, ... }:
+{ user, uid, profile, pkgs, ... }:
 
 let
   profiles = import ./profiles.nix;
@@ -20,16 +20,18 @@ in
   # `knownUsers` -- which is what opts this account into being managed here.
   #
   # The uid/gid have to match the real account or nix-darwin prints "existing
-  # user has unexpected uid, skipping" and leaves the shell alone. 501/20 is
-  # the first admin account on any Mac, so it's right on a fresh machine;
-  # confirm with `id -u` / `id -g` if a switch ever reports that warning.
+  # user has unexpected uid, skipping" and leaves the shell alone, and
+  # home-manager's activation stops with "UID is ..., expected ...". The uid
+  # comes from flake.nix (setup/macOS.sh writes this machine's `id -u` there;
+  # 501 is the first admin account on any Mac). 20 is staff everywhere;
+  # confirm with `id -g` if a switch ever reports that warning.
   #
   # Existing accounts are never re-created -- nix-darwin only runs
   # `sysadminctl -addUser` when the user doesn't exist, and otherwise just
   # updates these properties in place.
   users.knownUsers = [ user ];
   users.users.${user} = {
-    uid = 501;
+    inherit uid;
     gid = 20;  # staff
     home = "/Users/${user}";
     shell = pkgs.zsh;
