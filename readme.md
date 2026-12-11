@@ -11,7 +11,7 @@ Everything is reproducible and version controlled. Configuration files are symli
 | macOS on Apple Silicon (`aarch64-darwin`) | Supported |
 | Windows on x86_64, in Git for Windows' bash | Supported |
 | macOS on Intel | Not supported |
-| WSL | Not supported (the Windows path is native, not WSL) |
+| WSL | Not supported as the shell environment (the Windows path is native, not WSL); WSL2 is installed only as Docker Desktop's backend |
 
 ## Install
 

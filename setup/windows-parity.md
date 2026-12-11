@@ -73,6 +73,12 @@ were written for WSL. They keep their names and their place in the existing
 `~/.gitconfig` -> `~/.gitconfig.os` include scheme; only their contents moved to
 native Windows.
 
+WSL2 is installed (with no distribution) for one reason: it is Docker
+Desktop's backend, and without it Docker Desktop shows a "WSL not installed"
+dialog on first launch. Step 4 installs it after the winget packages and asks
+for a reboot. The shell and dev environment stay native; nothing runs inside a
+WSL distribution, and the script never starts Docker Desktop.
+
 ## Platform machinery
 
 | macOS | Windows | Decision |
