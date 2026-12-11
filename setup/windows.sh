@@ -254,6 +254,7 @@ cleanup() { rm -rf "$TMP_ROOT"; }
 trap cleanup EXIT
 
 echo "==> Profile: $PROFILE"
+echo "    Setup takes about 15 to 20 minutes on a fresh machine; the long quiet stretches are expected."
 
 echo "==> Step 1: latest Git for Windows"
 # The ticket's one hard requirement about Git: ensure the latest is installed
@@ -416,6 +417,27 @@ for id in "${MSSTORE_PACKAGES[@]}"; do
     warn "winget could not install the Microsoft Store app $id"
   fi
 done
+
+# Docker Desktop's backend is WSL2, and winget only installs the app. Without
+# WSL, its first launch shows a "WSL not installed" dialog. Install WSL with no
+# distribution: Docker brings its own, and the dev environment itself stays
+# native. Docker Desktop is never started from here.
+echo "    WSL (Docker Desktop backend)"
+# wsl.exe prints UTF-16, so strip the NULs before matching; a non-zero exit is
+# also treated as "not installed" (the stub on a fresh machine exits non-zero).
+if wsl_status="$(wsl.exe --status 2>&1 | tr -d '\000')" &&
+  ! printf '%s' "$wsl_status" | grep -qiE 'not installed|is not enabled|wsl --install'; then
+  echo "    WSL (installed)"
+else
+  echo "    WSL (installing without a distribution; expect one UAC prompt)"
+  if powershell.exe -NoProfile -ExecutionPolicy Bypass -Command \
+    "Start-Process -Verb RunAs -Wait -FilePath wsl.exe -ArgumentList '--install','--no-distribution'" \
+    >/dev/null 2>&1; then
+    warn "WSL was installed for Docker Desktop; reboot Windows before starting Docker Desktop"
+  else
+    warn "could not install WSL; run 'wsl --install --no-distribution' from an elevated shell, then reboot (Docker Desktop needs it)"
+  fi
+fi
 
 # winget puts its shims in %LOCALAPPDATA%\Microsoft\WinGet\Links and adds that
 # directory to the *Windows* user PATH. This bash process inherited its PATH

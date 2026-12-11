@@ -73,6 +73,12 @@ were written for WSL. They keep their names and their place in the existing
 `~/.gitconfig` -> `~/.gitconfig.os` include scheme; only their contents moved to
 native Windows.
 
+WSL2 is installed (with no distribution) for one reason: it is Docker
+Desktop's backend, and without it Docker Desktop shows a "WSL not installed"
+dialog on first launch. Step 4 installs it after the winget packages and asks
+for a reboot. The shell and dev environment stay native; nothing runs inside a
+WSL distribution, and the script never starts Docker Desktop.
+
 ## Platform machinery
 
 | macOS | Windows | Decision |
@@ -99,7 +105,7 @@ native Windows.
 | `wezterm` | `wez.wezterm` | **Implemented.** Defaults to Git Bash on Windows - see "Shell" below. |
 | `1password` | `AgileBits.1Password` | **Implemented.** `personal` only. |
 | `1password-cli` | `AgileBits.1Password.CLI` | **Implemented.** `personal` only. |
-| `docker-desktop` | `Docker.DockerDesktop` | **Implemented.** |
+| `docker-desktop` | `Docker.DockerDesktop` | **Implemented.** Step 4 also installs WSL2 with no distribution (Docker's backend only) and warns that a reboot is needed. |
 | `lens` | `Mirantis.Lens` | **Implemented.** |
 | `zed` | `ZedIndustries.Zed` | **Implemented.** Id checked against `microsoft/winget-pkgs`. |
 | `logi-options+` | `Logitech.OptionsPlus` | **Implemented.** |
