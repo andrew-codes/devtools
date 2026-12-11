@@ -105,7 +105,7 @@ WSL distribution, and the script never starts Docker Desktop.
 | `wezterm` | `wez.wezterm` | **Implemented.** Defaults to Git Bash on Windows - see "Shell" below. |
 | `1password` | `AgileBits.1Password` | **Implemented.** `personal` only. |
 | `1password-cli` | `AgileBits.1Password.CLI` | **Implemented.** `personal` only. |
-| `docker-desktop` | `Docker.DockerDesktop` | **Implemented.** |
+| `docker-desktop` | `Docker.DockerDesktop` | **Implemented.** Step 4 also installs WSL2 with no distribution (Docker's backend only) and warns that a reboot is needed. |
 | `lens` | `Mirantis.Lens` | **Implemented.** |
 | `zed` | `ZedIndustries.Zed` | **Implemented.** Id checked against `microsoft/winget-pkgs`. |
 | `logi-options+` | `Logitech.OptionsPlus` | **Implemented.** |
