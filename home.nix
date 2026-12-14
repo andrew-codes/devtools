@@ -133,6 +133,7 @@ in
     uv
     shfmt
     shellcheck
+    python3    # mason.nvim builds a venv per Python-based tool (sqlfmt, debugpy); distro pythons often lack venv
     kubeseal
     gh
     fluxcd     # flux CLI
@@ -147,6 +148,7 @@ in
     # What macOS gets from Homebrew, taken from nixpkgs instead. Each has a
     # nixpkgs package for x86_64-linux; setup/windows-parity.md records why each
     # one is here rather than apt. `work` drops some by name (profiles.nix).
+    unzip             # mason.nvim unpacks server archives with it; macOS ships /usr/bin/unzip
     tmux              # brew tmux
     weave-gitops      # brew weaveworks/tap/gitops; the binary is `gitops`
     telepresence2     # brew datawire/blackbird/telepresence

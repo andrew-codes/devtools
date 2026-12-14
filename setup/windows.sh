@@ -82,6 +82,7 @@ WINGET_PACKAGES=(
   tree-sitter.tree-sitter-cli # pkgs.tree-sitter; nvim-treesitter needs it to build parsers
   astral-sh.uv            # pkgs.uv
   mvdan.shfmt             # pkgs.shfmt
+  Python.Python.3.13      # pkgs.python3; mason.nvim builds a venv per Python-based tool
   koalaman.shellcheck     # pkgs.shellcheck
   GitHub.cli              # pkgs.gh
   Kubernetes.kubectl      # pkgs.kubectl

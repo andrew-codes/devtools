@@ -4,4 +4,6 @@ if not vim.uv.fs_stat(lazypath) then
     'https://github.com/folke/lazy.nvim.git', '--branch=stable', lazypath })
 end
 vim.opt.rtp:prepend(lazypath)
-require('lazy').setup('plugins')  -- load every file in lua/plugins/
+require('lazy').setup('plugins', {
+  rocks = { enabled = false },  -- no plugin here needs luarocks; skips :checkhealth lazy errors for a missing hererocks
+})  -- load every file in lua/plugins/

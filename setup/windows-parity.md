@@ -143,6 +143,8 @@ WSL distribution, and the script never starts Docker Desktop.
 | `tree-sitter` | `tree-sitter.tree-sitter-cli` | **Implemented.** CLI nvim-treesitter needs to build parsers (`home/.config/nvim`, used for MDX highlighting among others). |
 | `uv` | `astral-sh.uv` | **Implemented.** |
 | `shfmt` | `mvdan.shfmt` | **Implemented.** |
+| `python3` (nvim: mason.nvim installs `sqlfmt` and `debugpy` into per-tool venvs) | `Python.Python.3.13` | **Implemented.** Id verified against `microsoft/winget-pkgs`. Linux gets the same nixpkgs package, since Ubuntu's `python3` lacks `venv` until `python3-venv` is installed. |
+| `unzip` (nvim: mason.nvim unpacks language server archives) | - | **Skipped** on macOS (ships `/usr/bin/unzip`) and Windows (mason uses PowerShell's `Expand-Archive`). **Implemented** on Linux through nixpkgs. |
 | `shellcheck` | `koalaman.shellcheck` | **Implemented.** Id verified against `microsoft/winget-pkgs`. |
 | `gh` | `GitHub.cli` | **Implemented.** |
 | `kubectl` | `Kubernetes.kubectl` | **Implemented.** |

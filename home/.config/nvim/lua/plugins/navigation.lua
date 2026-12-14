@@ -5,6 +5,14 @@ return {
     keys = { { '<leader>e', '<cmd>Oil<cr>', desc = 'File Browser' } },
   },
   {
+    'nvim-neo-tree/neo-tree.nvim',
+    branch = 'v3.x',
+    dependencies = { 'nvim-lua/plenary.nvim', 'MunifTanjim/nui.nvim', 'nvim-tree/nvim-web-devicons' },
+    -- oil keeps netrw-style directory buffers; neo-tree stays a sidebar
+    opts = { filesystem = { hijack_netrw_behavior = 'disabled' } },
+    keys = { { '<leader>t', '<cmd>Neotree toggle<cr>', desc = 'File Tree' } },
+  },
+  {
     'folke/snacks.nvim',
     priority = 1000,
     lazy = false,
@@ -12,11 +20,13 @@ return {
       picker = { enabled = true },
       notifier = { enabled = true },
       input = { enabled = true },
+      lazygit = { enabled = true },
     },
     keys = {
       { '<leader>f', function() Snacks.picker.files() end, desc = 'Find Files' },
       { '<leader>s', function() Snacks.picker.grep() end,  desc = 'Search Text' },
       { '<leader>b', function() Snacks.picker.buffers() end, desc = 'Buffers' },
+      { '<leader>G', function() Snacks.lazygit() end, desc = 'Lazygit' },
       { 'gd', function() Snacks.picker.lsp_definitions() end, desc = 'Goto Definition' },
     },
   },
