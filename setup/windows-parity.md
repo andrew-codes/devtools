@@ -143,6 +143,9 @@ WSL distribution, and the script never starts Docker Desktop.
 | `tree-sitter` | `tree-sitter.tree-sitter-cli` | **Implemented.** CLI nvim-treesitter needs to build parsers (`home/.config/nvim`, used for MDX highlighting among others). |
 | `uv` | `astral-sh.uv` | **Implemented.** |
 | `shfmt` | `mvdan.shfmt` | **Implemented.** |
+| `bash` (nixpkgs; nvim's bash debug adapter needs bash 4 or 5, macOS ships 3.2) | - | **Skipped** on Windows. The adapter is not registered there: it needs a Unix bash, and native Git Bash is not the WSL setup the adapter would call. **Deferred:** bash debugging on native Windows. |
+| `dotnet-sdk_8` (nvim: OmniSharp) | `Microsoft.DotNet.SDK.8` | **Implemented.** Id verified against `microsoft/winget-pkgs`. Mason's OmniSharp build targets .NET 6, so the server config sets `DOTNET_ROLL_FORWARD=Major` to run it on the newer SDK. |
+| `powershell` (nvim: PowerShell Editor Services) | `Microsoft.PowerShell` | **Implemented.** Id verified against `microsoft/winget-pkgs`. Installs `pwsh`; Windows PowerShell 5.1 is not enough for the server. |
 | `python3` (nvim: mason.nvim installs `sqlfmt` and `debugpy` into per-tool venvs) | `Python.Python.3.13` | **Implemented.** Id verified against `microsoft/winget-pkgs`. Linux gets the same nixpkgs package, since Ubuntu's `python3` lacks `venv` until `python3-venv` is installed. |
 | `unzip` (nvim: mason.nvim unpacks language server archives) | - | **Skipped** on macOS (ships `/usr/bin/unzip`) and Windows (mason uses PowerShell's `Expand-Archive`). **Implemented** on Linux through nixpkgs. |
 | `shellcheck` | `koalaman.shellcheck` | **Implemented.** Id verified against `microsoft/winget-pkgs`. |

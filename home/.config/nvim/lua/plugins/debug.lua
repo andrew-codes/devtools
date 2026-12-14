@@ -1,6 +1,5 @@
-local function mason_bin(name)
-  return vim.fn.stdpath('data') .. '/mason/bin/' .. name
-end
+local is_win = vim.fn.has('win32') == 1
+local mason = vim.fn.stdpath('data') .. '/mason/packages/'
 
 return {
   {
@@ -16,9 +15,13 @@ return {
     config = function()
       local dap = require('dap')
 
+      -- Mason's bin/ entries are shell wrappers (.cmd shims on Windows), which
+      -- libuv cannot spawn directly there, so each adapter is started through
+      -- its interpreter with the entry point inside the Mason package.
       dap.adapters.python = {
         type = 'executable',
-        command = mason_bin('debugpy-adapter'),
+        command = mason .. 'debugpy/venv/' .. (is_win and 'Scripts/python.exe' or 'bin/python'),
+        args = { '-m', 'debugpy.adapter' },
       }
       dap.configurations.python = {
         { type = 'python', request = 'launch', name = 'Launch file', program = '${file}' },
@@ -28,7 +31,10 @@ return {
         type = 'server',
         host = 'localhost',
         port = '${port}',
-        executable = { command = mason_bin('js-debug-adapter'), args = { '${port}' } },
+        executable = {
+          command = 'node',
+          args = { mason .. 'js-debug-adapter/js-debug/src/dapDebugServer.js', '${port}' },
+        },
       }
       local js = {
         { type = 'pwa-node', request = 'launch', name = 'Launch file',
@@ -37,18 +43,26 @@ return {
       dap.configurations.javascript = js
       dap.configurations.typescript = js
 
-      dap.adapters.bashdb = {
-        type = 'executable',
-        command = mason_bin('bash-debug-adapter'),
-        name = 'bashdb',
-      }
-      dap.configurations.sh = {
-        { type = 'bashdb', request = 'launch', name = 'Launch file',
-          program = '${file}', cwd = '${fileDirname}', pathBashdb = '',
-          pathBashdbLib = '', pathMkfifo = 'mkfifo', pathPkill = 'pkill',
-          pathCat = 'cat', pathBash = 'bash', env = {}, args = {},
-          showDebugOutput = false, terminalKind = 'integrated' },
-      }
+      -- The adapter shells out to bash, mkfifo and pkill and needs bash 4 or 5
+      -- (macOS's /bin/bash is 3.2; home.nix puts a newer bash on PATH). It is
+      -- not registered on native Windows, where it would need WSL.
+      if not is_win then
+        local ext = mason .. 'bash-debug-adapter/extension/'
+        dap.adapters.bashdb = {
+          type = 'executable',
+          command = 'node',
+          args = { ext .. 'out/bashDebug.js' },
+          name = 'bashdb',
+        }
+        dap.configurations.sh = {
+          { type = 'bashdb', request = 'launch', name = 'Launch file',
+            program = '${file}', cwd = '${fileDirname}',
+            pathBashdb = ext .. 'bashdb_dir/bashdb', pathBashdbLib = ext .. 'bashdb_dir',
+            pathMkfifo = 'mkfifo', pathPkill = 'pkill', pathCat = 'cat',
+            pathBash = vim.fn.exepath('bash'), env = {}, args = {}, argsString = '',
+            showDebugOutput = false, terminalKind = 'integrated' },
+        }
+      end
     end,
   },
 }

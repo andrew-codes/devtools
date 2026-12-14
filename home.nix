@@ -133,6 +133,9 @@ in
     uv
     shfmt
     shellcheck
+    bash       # debug adapter for nvim's bash debugging needs bash 4 or 5; macOS ships 3.2
+    dotnet-sdk_8 # OmniSharp (nvim, via mason) needs an SDK
+    powershell # pwsh, which PowerShell Editor Services (nvim, via mason) runs on
     python3    # mason.nvim builds a venv per Python-based tool (sqlfmt, debugpy); distro pythons often lack venv
     kubeseal
     gh

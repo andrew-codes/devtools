@@ -82,6 +82,8 @@ WINGET_PACKAGES=(
   tree-sitter.tree-sitter-cli # pkgs.tree-sitter; nvim-treesitter needs it to build parsers
   astral-sh.uv            # pkgs.uv
   mvdan.shfmt             # pkgs.shfmt
+  Microsoft.DotNet.SDK.8  # pkgs.dotnet-sdk_8; OmniSharp (nvim, via mason) needs an SDK
+  Microsoft.PowerShell    # pkgs.powershell (pwsh); PowerShell Editor Services (nvim) runs on it
   Python.Python.3.13      # pkgs.python3; mason.nvim builds a venv per Python-based tool
   koalaman.shellcheck     # pkgs.shellcheck
   GitHub.cli              # pkgs.gh
