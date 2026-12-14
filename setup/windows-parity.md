@@ -1,16 +1,20 @@
-# Windows parity inventory
+# Parity inventory: Windows and Linux
 
 Every piece of software and configuration the macOS path installs, mapped to
-what the Windows path does about it. Nothing is left unstated: each row is
-**Implemented**, **Skipped** (with the reason it does not apply), or
-**Deferred** (applicable, but not done here, with what is in the way).
+what the Windows path and the Linux path do about it. Nothing is left stated by
+omission: each row is **Implemented**, **Skipped** (with the reason it does not
+apply), or **Deferred** (applicable, but not done here, with what is in the way).
 
 The macOS side is `setup/macOS.sh` + `configuration.nix` + `home.nix` +
 `mas-apps.nix` + `home/`. The Windows side is `setup/windows.sh` alone: Nix has
 no native Windows support, so one script carries what nix-darwin and
-home-manager carry over there.
+home-manager carry over there. The Linux side is the [Linux section](#linux) at
+the end: the same `home.nix` through standalone home-manager, plus
+`setup/linux.sh`. Everything above that section is about Windows, except the
+Profiles table, which names both.
 
-When you add something to the macOS path, add a row here.
+When you add something to the macOS path, add a row here for Windows **and** for
+Linux.
 
 ## Profiles
 
@@ -21,7 +25,7 @@ that swaps rather than removes: firstmate comes from the
 `andrew-codes` fork (see the rows below). `profiles.nix` holds the overlay for macOS, and
 `setup/windows.sh` repeats it by hand (`WORK_OMIT_WINGET_PACKAGES`,
 `WITH_1PASSWORD`, `WITH_KUBESEAL`, `WITH_FORK_TOOLS`) because Nix cannot evaluate here. Change both
-together.
+together. Linux evaluates `profiles.nix` itself, so it needs no copy.
 
 The profile is recorded outside the repo in `~/.config/devtools/profile` by
 `setup/profile.sh`, which `setup.sh`, `setup/macOS.sh`, `setup/windows.sh` and
@@ -258,3 +262,124 @@ priority order:
    pointing at the `-work` files, and that a commit signs once
    `~/.gitconfig.local` has a key -- with no `gpg.ssh.program`, git falls back
    to the `ssh-keygen` bundled with Git for Windows.
+
+# Linux
+
+Target: **Ubuntu 24.04 LTS on x86_64**, a development VM reached over SSH, with an
+XFCE desktop and nothing else the macOS path assumes (no Homebrew, no App Store,
+no Notification Center, no 1Password desktop app). Nix runs natively, so Linux
+takes the macOS route where it can: the **same `home.nix`**, applied by
+standalone home-manager (`flake.nix` `homeConfigurations.linux-<profile>`), plus
+`setup/linux.sh` for what no Nix module does. `./setup.sh --profile personal`
+(or `work`) dispatches to it, and it is idempotent.
+
+**Nothing here has been executed on Linux.** It was written on macOS, where the
+flake evaluates (`nix flake check --all-systems --no-build`, and `nix eval` of
+both `activationPackage` derivations for x86_64-linux) but nothing builds or
+activates. Treat the first run on a real VM as the test; the last section lists
+what to watch.
+
+## Decisions
+
+| Question | Decision |
+| --- | --- |
+| Separate nixpkgs for Linux? | **Yes**: input `nixpkgs-linux` = `nixos-26.05`. The existing `nixpkgs` is the `nixpkgs-26.05-darwin` channel, which advances when the *macOS* jobs pass; nothing ties a given revision of it to finished Linux builds, so a Linux machine on it can silently miss the binary cache. `nixos-26.05` advances only after the Linux jobs pass. Same release, so versions stay close. Measured at lock time: the pinned darwin revision happens to hit the cache for 27 of 27 sampled x86_64-linux packages too, so this is a guarantee for later `flake update`s, not a fix for today. Only the unfree packages (terraform, codeql, 1password-cli) miss `cache.nixos.org` on either channel; Hydra does not build unfree packages, so the first switch downloads or compiles them. home-manager (`release-26.05`) is shared. |
+| Which user and home directory? | **The machine's**, never baked in. `setup/linux.sh` takes them from `id -un` and the account database and exports `DEVTOOLS_USER` and `DEVTOOLS_HOME`; `flake.nix` reads them with `builtins.getEnv`, so the build runs with `--impure`. The flake's `user = "andrew"` is only the fallback for pure evaluation (`nix flake check`), where the environment is empty; home-manager's own activation refuses to run when `$USER` or `$HOME` differ from what was built, so a stale fallback fails loudly. The Mac script's rewrite of `flake.nix` is not copied: it would leave a tracked file dirty in a checkout that is meant to `git pull`. |
+| 1Password on a headless VM | **A Linux-aware split in `profiles.nix`.** `onePassword` keeps meaning "this profile uses 1Password" (the `op` CLI, the `OP_SERVICE_ACCOUNT_TOKEN` stub). A new `onePasswordDesktop` (defaults to `onePassword`) means "the desktop app is the SSH agent and the commit signer", and `platforms.linux` forces it off for every profile (`overlayFor`). So on Linux, under both profiles: no `SSH_AUTH_SOCK` (setting it would shadow the agent the SSH client forwards, which is how the VM signs and reaches GitHub), no `agent.toml`, no `op-ssh-sign`, no `IdentityAgent`. Commit signing stays on and goes through `ssh-keygen -Y sign` and the forwarded agent, with the public key in `~/.gitconfig.local`. macOS evaluates to the same derivations as before (`nix eval` of all three `darwinConfigurations` outputs is byte-identical). |
+| Rebuild command | **`devtools-rebuild` links to `setup/linux.sh`**, as it links to `setup/windows.sh` on Windows: re-running the setup script is the rebuild. `rebuild.sh` stays macOS-only (it is zsh and calls `darwin-rebuild`; a fresh Ubuntu has no zsh). |
+| apt, Nix or release binary? | Nix for everything nixpkgs has at a current version; apt where the tool is a root daemon, a browser, or ships a signed repository of its own; a pinned, checksummed release binary where neither exists. Per tool below. |
+
+## Platform machinery
+
+| macOS | Linux | Decision |
+| --- | --- | --- |
+| Determinate Nix (`setup/macOS.sh` step 1) | `setup/linux.sh` step 1, the same installer | **Implemented.** Also sources Nix's profile script first when `nix` exists but this shell has not read it (Ansible, a non-login ssh command). |
+| nix-darwin (`configuration.nix`) | - | **Skipped.** The OS is Ubuntu's. Only the user environment is declared, with standalone home-manager. |
+| home-manager (`home.nix`) | `homeConfigurations.linux-<profile>`, same `home.nix`, applied by `setup/linux.sh` step 4 | **Implemented.** Run with the flake's own locked `home-manager` (`packages.x86_64-linux.home-manager`), `--impure` (see Decisions), and `-b bak` so a file it would overwrite is moved aside as `<name>.bak`, like the macOS module's `backupFileExtension`. |
+| `flake.nix` `mac-<profile>` outputs | `linux-<profile>` outputs (no bare `linux` alias: nothing predates profiles here) | **Implemented.** |
+| `~/.dotfiles` symlink | same (step 2) | **Implemented.** |
+| `rebuild.sh` -> `devtools-rebuild` | `setup/linux.sh` -> `devtools-rebuild` | **Implemented.** See Decisions. |
+| `setup.sh` dispatch | execs `setup/linux.sh` for Linux on x86_64 | **Implemented.** Other architectures still exit "Unsupported platform". |
+| `setup/profile.sh` | same script | **Implemented.** |
+| Step 3 of `macOS.sh`: rewrite `user =` and `uid =` in `flake.nix` | `DEVTOOLS_USER` / `DEVTOOLS_HOME` from the machine | **Implemented, different mechanism.** See Decisions. There is no `uid`: nothing on Linux needs one. |
+| zsh as login shell (nix-darwin `users.users.<user>.shell`) | step 6: Ubuntu's `/usr/bin/zsh` (apt), set with `sudo chsh` | **Implemented.** home-manager never touches the account, and everything in `programs.zsh` is zsh, so without this an SSH login lands in bash. The apt zsh, not the Nix one, so the login shell cannot vanish with a rolled-back generation. Takes effect at the next login. |
+| Homebrew + `nix-homebrew` (`brews`, `casks`) | nixpkgs, apt, or a release binary, per tool | **Implemented.** See the table below. |
+| `brew trust` taps (`macOS.sh` step 4) | - | **Skipped.** Homebrew-only. |
+| Mac App Store apps (`mas-apps.nix`, `mas`) | - | **Skipped.** No App Store. |
+| `system.defaults` (dark mode, key repeat, dock, finder, menu bar, trackpad) | - | **Skipped.** All macOS settings. The XFCE desktop's own look is not managed here. |
+| `postActivation` `mdutil -i off` (Spotlight off for Raycast) | - | **Skipped.** macOS only. |
+| `postActivation` Rosetta 2 (for the CodeQL tracer) | - | **Skipped.** Apple silicon only; `platforms.linux` sets `rosetta = false`. CodeQL's tracer is native on x86_64 Linux. |
+| `preActivation` swap of the `claude-code` cask for `claude-code@latest` | - | **Skipped.** Homebrew-only; the native installer has one channel (`latest`) and updates itself. |
+| `postActivation` reminders for `~/.gitconfig.local` (signing key, `user.email`) | `setup/linux.sh` step 7 prints the same two boxes | **Implemented.** Never filled in. The signing-key box says the key is the *public* half of one in the forwarded agent. |
+| `ensureEnvFile` stubs `~/.env` | same activation, unchanged | **Implemented.** Stubs `CONTEXT7_API_KEY`, `HA_TOKEN` and, for `personal`, `OP_SERVICE_ACCOUNT_TOKEN`, empty. `setup/linux.sh` ends by listing the keys still empty. |
+| `twg login` (manual, by design) | printed at the end of the run | **Implemented.** Interactive browser OAuth, never run by setup. |
+
+## Applications (`configuration.nix` casks and brews)
+
+| macOS | Linux | Decision |
+| --- | --- | --- |
+| `herdr` (brew) | pinned release binary `herdr-linux-x86_64` into `~/.local/bin` (step 5, `HERDR_VERSION`, `HERDR_SHA256`) | **Implemented.** Not in nixpkgs (no `herdr` attribute). Upstream's release is a static binary (`static-pie`) and GitHub publishes its SHA-256, which matches the one in herdr's own manifest and what the script checks. Pinned to the version Homebrew ships. herdr updates itself, so an installed version at or above the pin is left alone instead of downgraded. Its `~/.config/herdr` is linked by `home.nix` as on macOS. |
+| `tmux` (brew) | nixpkgs `tmux` | **Implemented.** `tmux-3.7b` on x86_64-linux. The macOS comment prefers Homebrew for its release cadence; there is no Homebrew here. |
+| `gcx` (brew, `personal`) | `go install github.com/grafana/gcx/cmd/gcx@v1.8.0` in `installGoPackages` (`goPackages`, Linux only) | **Implemented**, `personal` only (`profiles.nix` `work.remove.goPackages`). nixpkgs has a `gcx` at 0.2.14 while upstream is at 1.10.0, so it is not used. Same pin and mechanism as Windows (`GCX_GO_PACKAGE`); bump all three together. Built for linux/amd64 with `CGO_ENABLED=0` to confirm it needs no C toolchain; Go fetches the `go1.27.x` toolchain it requires on its own. |
+| `weaveworks/tap/gitops` (brew, `personal`) | nixpkgs `weave-gitops` (the binary is `gitops`) | **Implemented**, `personal` only (`profiles.nix` `work.remove.packages`). Available at 0.38.0, unlike Windows where nothing packages it. |
+| `datawire/blackbird/telepresence` (brew, `personal`) | nixpkgs `telepresence2` | **Implemented**, `personal` only. 2.27.3. Its root daemon starts through `sudo` the first time it connects; not exercised here. |
+| `terminal-notifier` | - | **Skipped.** It posts to macOS Notification Center, and only `fm-notify.sh` uses it. That hook is not linked on Linux either (see below). |
+| `mas` | - | **Skipped.** macOS-only by definition. |
+| `google-chrome` (cask) | apt: Google's `.deb` (step 3) | **Implemented.** From apt, not Nix, on purpose: `chrome-devtools-axi` launches the installed *stable* channel and has no fallback, and nixpkgs' `google-chrome` is a Nix-store repackaging that trails the channel and sits outside the system's libraries, AppArmor profile and updater. The `.deb` is Google's documented install; its own postinst adds Google's apt repository and key, so later updates arrive through `apt upgrade`. Both profiles. |
+| `docker-desktop` (cask) | apt: Docker Engine from Docker's repository (`docker-ce`, `docker-ce-cli`, `containerd.io`, buildx and compose plugins) | **Implemented, different product.** Docker Desktop is a Mac/Windows VM wrapper; on Linux the engine is the thing. Root daemon plus a system service, so apt, from Docker's own signed repository, following Docker's documented steps. The key's fingerprint (`9DC858229FC7DD38854AE2D88D81803C0EBFCD88`) is checked before it is trusted; Docker's current install page publishes no fingerprint, so that pin is the key as served on 2026-12-14, not independently confirmed, and a rotated key makes this step warn until the pin is updated. Adds the user to the `docker` group, which is root-equivalent: the same trust as the passwordless sudo this account already has. Takes effect at the next login. |
+| `claude-code@latest` (cask) | Anthropic's native installer (step 5), `https://claude.ai/install.sh latest` | **Implemented.** Chosen from Anthropic's setup docs (`code.claude.com/docs/en/setup`): the native installer is the one route that updates itself in the background, needs no root, runs non-interactively and checks the binary against Anthropic's published checksum. The docs say apt, Homebrew and WinGet installs do not self-update, and an apt upgrade needs root, so it could never run unattended. Not nixpkgs' `claude-code` (2.1.223 at lock time): a frozen copy of an agent that releases weekly. Lands in `~/.local/bin/claude`, already on PATH. The script installs it once and leaves a present binary alone, so a re-run does nothing; `claude update` forces an update. Step 8 checks that `claude` is on PATH and the run exits 1 if it is not. Both profiles. |
+| Codex CLI | OpenAI's standalone installer (step 5), `https://chatgpt.com/codex/install.sh`, **personal profile only** | **Implemented.** Chosen from OpenAI's install docs (`developers.openai.com/codex/cli`) and the repo README: the standalone `curl ... \| sh` installer is listed first for macOS and Linux, runs non-interactively, needs no Node, checks the archive against the release's SHA-256 manifest and writes `~/.local/bin/codex` plus state under `~/.codex`. Not nixpkgs' `codex` (0.146.0 at lock time, upstream 0.177.4). Not `npm install -g @openai/codex`: that is a shared `home.nix` list, so it would change macOS. The docs give the same installer as the update command, so setup installs once and leaves a present binary alone; re-run the installer to update. It adds a PATH line to a shell profile only when `~/.local/bin` is missing from PATH, which step 4 rules out. Step 8 checks that `codex` is on PATH. |
+| `zed` | - | **Skipped.** A GUI editor on a VM that is used over SSH, and nixpkgs names its binary `zeditor`, not `zed`, so `core.editor = zed --wait` would not resolve. `home/.gitconfig.linux` sets `core.editor = nvim` instead (`EDITOR` is already `nvim`). |
+| `lens` | - | **Skipped.** A GUI Kubernetes IDE; nixpkgs' copy (`lens`, 2024.11.261604) is a year-old AppImage repackage, and `kubectl` is installed. Revisit if it is wanted on the VM. |
+| `codeql` (cask, `personal`) | nixpkgs `codeql` | **Implemented**, `personal` only. 2.25.4, unfree (downloaded, not built, on first switch). No Rosetta needed. |
+| `font-hack-nerd-font` (cask) | nixpkgs `nerd-fonts.hack` + `fonts.fontconfig.enable` | **Implemented.** Both profiles. The fonts land in the profile and fontconfig is pointed at them; macOS keeps the cask because its font system never indexes a home-manager copy. |
+| `wezterm` (cask) | - | **Skipped.** A terminal emulator for a desktop session; `~/.config/wezterm` is not linked either. |
+| `1password` (cask) | - | **Skipped.** No desktop app on the VM; see Decisions. |
+| `1password-cli` (cask, `personal`) | nixpkgs `_1password-cli` | **Implemented**, `personal` only (gated by `onePassword`). The `op` CLI and a service-account token work headless. 2.34.0, unfree. |
+| `raycast`, `thebrowsercompany-dia`, `logi-options+`, `claude` (desktop), `chatgpt` | - | **Skipped.** macOS apps with no Linux build wanted here. `home.activation.buildDiaSkills` is macOS-only for the same reason. |
+| `infinitary-labs/tap/infinitary` | - | **Skipped.** The VM's Infinitary is installed by home-ops (its `.deb`, pinned and checksummed, with the desktop and polkit it needs), not by devtools. |
+
+## CLI toolchain (`home.packages`)
+
+| macOS | Linux | Decision |
+| --- | --- | --- |
+| everything in `home.packages` (`ripgrep` ... `go`) | the same list, from nixpkgs | **Implemented.** Unchanged, one `home.nix`. `work` still drops `kubeseal` and `fluxcd`. |
+| - | `tmux`, `weave-gitops`, `telepresence2`, `codeql`, `nerd-fonts.hack`, `_1password-cli` | **Implemented.** The `lib.optionals isLinux` block in `home.nix`: what macOS gets from Homebrew, taken from nixpkgs. |
+
+## Agent harness
+
+| macOS | Linux | Decision |
+| --- | --- | --- |
+| `globalNpmPackages` via Volta | same activation, unchanged | **Implemented.** All ten, including `backpass` and `acpx` (backpass's README lists macOS and Linux). Every package needs Node >= 22.19 at most; Volta's `install node` fetches the current LTS. |
+| `goPackages` (`treehouse`) | same, plus `gcx` (above) | **Implemented.** `installGoPackages` keeps `/usr/bin` off the PATH on Linux (that ordering exists for Xcode's clang) and sets `CGO_ENABLED=0`; both modules were built that way for linux/amd64. |
+| `installNoMistakes` | same | **Implemented.** `no-mistakes-v0.1.0-linux-amd64.tar.gz` and its `checksums.txt` entry exist on the fork's release. |
+| `installForkTools` (`work`) | same | **Implemented.** |
+| `installTwg`, `installTwgSkills` | same | **Implemented.** Atlassian's installer supports Linux, and `SHA256SUMS-v1.4.4` lists `twg-linux-x64-v1.4.4`. |
+| `installSubagents`, `installThirdPartySkills`, `syncClaudeMcp`, `syncClaudeSettings`, `installAxiAgentHooks` | same | **Implemented.** Shell and `jq`/`yq`, all from the Nix PATH. |
+| `home/.config/.claude/settings.json` carried a `SessionStart` hook with an absolute `/Users/andrew/.volta/...` path | the entry is removed | **Fixed.** That path exists on one Mac; on Linux it is a failing hook at every session start. `installAxiAgentHooks` writes the machine's own `lavish-axi` entry after the merge (and `tasks-axi`'s), so macOS and Windows end up with the same hooks (per the tools' documented behaviour; not re-run here). |
+| `syncLazygitTheme` | same | **Implemented.** It asks `lazygit -cd` for the config directory rather than assuming macOS's `~/Library/Application Support`, so it lands in `~/.config/lazygit` on Linux with no change; only its comment was macOS-specific. |
+| `~/.claude/hooks/fm-notify.sh` | - | **Skipped.** Not linked, as on Windows: macOS-only (it needs `terminal-notifier`). |
+
+## Shell and dotfiles
+
+| macOS | Linux | Decision |
+| --- | --- | --- |
+| `programs.zsh`, `programs.starship`, oh-my-zsh, aliases, `~/.env` loader, `home.sessionPath` | same | **Implemented.** Unchanged. |
+| `SSH_AUTH_SOCK` -> 1Password socket (`personal`) | - | **Skipped** under both profiles. It would shadow the forwarded agent. |
+| `~/.1password/agent.sock` link, `~/.config/1Password/ssh/agent.toml` | - | **Skipped.** Desktop agent only (`onePasswordDesktop`). |
+| `~/.gitconfig.os` -> `.gitconfig.macos` / `.gitconfig.work` | `home/.gitconfig.linux`, **both** profiles | **Implemented.** The selector in `home.nix` is now an explicit table per OS (`gitconfigOs`, `sshConfigOs`) instead of "macOS, else Windows", so Linux cannot fall through to the Windows files. The profile does not choose on Linux: no 1Password desktop either way. The file sets `core.editor = nvim` (see `zed`) and nothing 1Password. |
+| `~/.ssh/config-os` -> `config-macos` / `config-work` | `home/.ssh/config-linux`, both profiles | **Implemented.** Empty: no `IdentityAgent`, so ssh uses the forwarded agent. |
+| `~/.gitconfig.local` | same | **Implemented.** Untracked, never written. |
+| `devtools-rebuild` | see Decisions | **Implemented.** |
+
+## To check on a real machine
+
+`./setup.sh --profile personal` was run twice, back to back, as a non-root user with passwordless sudo, in a throwaway `ubuntu:24.04` amd64 container on a Mac (Docker; Nix installed with `--init none` and `filter-syscalls = false`). Both runs exited 0. The first installed Nix, Chrome, Docker Engine and zsh from apt, applied `linux-personal` and installed herdr, Claude Code and Codex. The second printed no download or apt work and every step 8 check passed. The work profile was evaluated (`nix eval` of its `activationPackage`) but not run. What a container cannot show:
+
+1. A real login: the `chsh` step did set `/usr/bin/zsh` in the container's passwd entry, but nobody logged in afterwards. `docker ps` without sudo, the docker group and `~/.env` being sourced need a fresh login.
+2. Whether the apt steps behave without a terminal when sudo needs a password (they are skipped with a warning; not exercised).
+3. `chrome-devtools-axi` against the apt Chrome with no display attached.
+4. Commit signing through a forwarded agent, from an SSH session that forwards one: `git commit -S` with `user.signingkey` set in `~/.gitconfig.local`.
+5. `home-manager`'s `reloadSystemd` step with a real user systemd session (the container has none, and it only warned).
+6. Fonts: `fc-list` lists Hack Nerd Font in the container, so fontconfig finds it; the XFCE terminal's font setting is not covered.
+7. Docker's repository key: the pinned fingerprint is the key as served on 2026-12-14, which Docker's page does not publish.

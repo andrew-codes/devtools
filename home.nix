@@ -1,10 +1,38 @@
-{ config, lib, pkgs, user, profile, ... }:
+{ config, lib, pkgs, user, homeDirectory, profile, ... }:
 
 let
   profiles = import ./profiles.nix;
-  overlay = profiles.overlay profile;
+  # One home.nix serves macOS (nix-darwin's home-manager module) and Linux
+  # (standalone home-manager, flake.nix's `linux-<profile>`). Windows cannot
+  # evaluate Nix and is setup/windows.sh's. Everything that differs by OS
+  # branches on these two, so a third OS is a build error here, not a silent
+  # fall-through to another OS's files.
+  isDarwin = pkgs.stdenv.isDarwin;
+  isLinux = pkgs.stdenv.isLinux;
+  platform =
+    if isDarwin then "darwin"
+    else if isLinux then "linux"
+    else throw "home.nix: unsupported platform ${pkgs.stdenv.hostPlatform.system}";
+  overlay = profiles.overlayFor { inherit profile platform; };
 
   dotfiles = "${config.home.homeDirectory}/.dotfiles";
+  # Which tracked file ~/.gitconfig.os and ~/.ssh/config-os point at, spelled out
+  # per OS so a new OS has to choose rather than inherit another's. (Windows is
+  # not evaluated here; setup/windows.sh makes the same choice by hand with
+  # .gitconfig.windows and config-windows.)
+  #
+  # macOS: the 1Password signer and agent socket, or the empty `work` file for a
+  # profile without the app. Linux: always its own file, and the profile does not
+  # matter -- the machine has no 1Password desktop agent either way, so signing
+  # goes through the SSH agent the client forwards (home/.gitconfig.linux).
+  gitconfigOs = {
+    darwin = if overlay.onePasswordDesktop then ".gitconfig.macos" else ".gitconfig.work";
+    linux = ".gitconfig.linux";
+  }.${platform};
+  sshConfigOs = {
+    darwin = if overlay.onePasswordDesktop then "config-macos" else "config-work";
+    linux = "config-linux";
+  }.${platform};
   # Global npm CLIs installed via Volta. Bump a version here to upgrade it;
   # each is a semver range that npm itself resolves and satisfies in place.
   #
@@ -39,6 +67,11 @@ let
   goPackages = [
     # v3 is a new major version, so the module path carries a /v3 suffix.
     "github.com/kunchenguid/treehouse/v3@v3.1.8" # https://github.com/kunchenguid/treehouse/releases
+  ] ++ lib.optionals isLinux [
+    # Grafana's CLI. macOS gets it from Homebrew core and Windows from this same
+    # pin (GCX_GO_PACKAGE in setup/windows.sh; bump all three together). Not
+    # nixpkgs' `gcx`: that one is several majors behind upstream.
+    "github.com/grafana/gcx/cmd/gcx@v1.8.0" # https://github.com/grafana/gcx/releases
   ];
   # goPackages minus whatever the profile takes from somewhere else. Entries are
   # matched by module path, so the pinned @version can change without touching
@@ -83,7 +116,7 @@ in
 
 {
   home.username = user;
-  home.homeDirectory = "/Users/${user}";
+  home.homeDirectory = homeDirectory;
   home.stateVersion = "24.11";
   home.packages = lib.filter (pkg: !(lib.elem (lib.getName pkg) overlay.remove.packages)) (with pkgs; [
     ripgrep   # fast search
@@ -110,6 +143,18 @@ in
     go         # on the profile PATH so ordinary processes (e.g. the no-mistakes
                # daemon's agents) can build and test Go; the pinned nixpkgs
                # ships a release newer than the go.mod of no-mistakes and treehouse
+  ] ++ lib.optionals isLinux [
+    # What macOS gets from Homebrew, taken from nixpkgs instead. Each has a
+    # nixpkgs package for x86_64-linux; setup/windows-parity.md records why each
+    # one is here rather than apt. `work` drops some by name (profiles.nix).
+    tmux              # brew tmux
+    weave-gitops      # brew weaveworks/tap/gitops; the binary is `gitops`
+    telepresence2     # brew datawire/blackbird/telepresence
+    codeql            # cask codeql on macOS
+    nerd-fonts.hack   # cask font-hack-nerd-font; see fonts.fontconfig below
+  ] ++ lib.optionals (isLinux && overlay.onePassword) [
+    _1password-cli    # cask 1password-cli, the `op` CLI. Not the desktop app:
+                      # see onePasswordDesktop in profiles.nix
   ]);
   home.sessionVariables.EDITOR = "nvim";
   home.sessionVariables.REPO_HOME = "${config.home.homeDirectory}/developer/repos";
@@ -122,10 +167,17 @@ in
     "uu=36" "uR=31" "un=35" "gu=37" "da=2;34" "ur=34" "uw=95" "ux=36" "ue=36"
     "gr=34" "gw=35" "gx=36" "tr=34" "tw=35" "tx=36" "xx=95"
   ];
-  # 1Password is the SSH agent on a profile that has it. Without it the
-  # variable stays unset, so ssh falls back to whatever agent the system has.
-  home.sessionVariables.SSH_AUTH_SOCK = lib.mkIf overlay.onePassword
+  # 1Password's desktop app is the SSH agent on a profile and platform that has
+  # it. Without it the variable stays unset, so ssh falls back to whatever agent
+  # the system has -- on Linux that is the one forwarded by the SSH client, which
+  # sshd points SSH_AUTH_SOCK at for the session. Setting it here would shadow
+  # that agent with a socket nothing serves.
+  home.sessionVariables.SSH_AUTH_SOCK = lib.mkIf overlay.onePasswordDesktop
     "${config.home.homeDirectory}/.1password/agent.sock";
+  # Lets fontconfig find the fonts installed with home.packages (Hack Nerd Font,
+  # which starship and eza draw their glyphs from). macOS's own font system needs
+  # nothing; the Homebrew cask is used there.
+  fonts.fontconfig.enable = lib.mkIf isLinux true;
   home.sessionPath = [
     "${config.home.homeDirectory}/.local/bin" # custom bin/ commands (db, fa, ...) symlinked here
     "${config.home.homeDirectory}/.volta/bin"
@@ -233,8 +285,6 @@ in
 
   # Edit-in-place: the real file stays in my repo, ~/.config just points at it.
   home.file = {
-    ".config/wezterm".source =
-      config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.config/wezterm";
     ".config/starship.toml".source =
       config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.config/starship.toml";
     ".config/nvim".source =
@@ -297,12 +347,6 @@ in
     ".pi/agent/hook/session-start.sh".source =
       config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.pi/agent/hook/session-start.sh";
 
-    # Notification hook for firstmate only; registered per project in the
-    # firstmate checkout, never in the global settings. One file, so
-    # ~/.claude/hooks stays a real directory.
-    ".claude/hooks/fm-notify.sh".source =
-      config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.claude/hooks/fm-notify.sh";
-
     ".claude/CLAUDE.md".source =
       config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/AGENTS.md";
     ".codex/AGENTS.md".source =
@@ -320,14 +364,14 @@ in
     ".gitconfig".source =
       config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.gitconfig";
     ".gitconfig.os".source =
-      config.lib.file.mkOutOfStoreSymlink
-        "${dotfiles}/home/${
-          if !overlay.onePassword then ".gitconfig.work"
-          else if pkgs.stdenv.isDarwin then ".gitconfig.macos"
-          else ".gitconfig.windows"}";
+      config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/${gitconfigOs}";
 
+    # macOS re-runs rebuild.sh (darwin-rebuild). Linux has no equivalent of that
+    # command, so, as on Windows, re-running the setup script is the rebuild:
+    # it is idempotent and also covers the steps no Nix module does.
     ".local/bin/devtools-rebuild".source =
-      config.lib.file.mkOutOfStoreSymlink "${dotfiles}/rebuild.sh";
+      config.lib.file.mkOutOfStoreSymlink
+        "${dotfiles}/${if isLinux then "setup/linux.sh" else "rebuild.sh"}";
 
 
     # MCP servers for pi-mcp-adapter (and anything else that reads the
@@ -339,20 +383,28 @@ in
     # Personal host entries live in ~/.ssh/config.local (untracked, Included
     # from here) since this repo is public. OS-specific bits (the 1Password
     # IdentityAgent socket on macOS; on Windows 1Password serves the OpenSSH
-    # named pipe instead) come via ~/.ssh/config-os, same split as
-    # .gitconfig.os above, and a profile without 1Password gets an empty file.
+    # named pipe instead; on Linux nothing, the forwarded agent is used) come via
+    # ~/.ssh/config-os, same split as .gitconfig.os above, and a profile without
+    # 1Password's desktop app gets an empty file.
     ".ssh/config".source =
       config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.ssh/config";
     ".ssh/config-os".source =
-      config.lib.file.mkOutOfStoreSymlink
-        "${dotfiles}/home/.ssh/${
-          if !overlay.onePassword then "config-work"
-          else if pkgs.stdenv.isDarwin then "config-macos"
-          else "config-windows"}";
+      config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.ssh/${sshConfigOs}";
   }
-  # The key list 1Password's SSH agent offers. Only a profile with 1Password
-  # has an agent to read it.
-  // lib.optionalAttrs overlay.onePassword {
+  # WezTerm and firstmate's notification hook are macOS-only here: neither is
+  # installed on Linux (a headless VM, with no Notification Center).
+  // lib.optionalAttrs isDarwin {
+    ".config/wezterm".source =
+      config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.config/wezterm";
+    # Notification hook for firstmate only; registered per project in the
+    # firstmate checkout, never in the global settings. One file, so
+    # ~/.claude/hooks stays a real directory.
+    ".claude/hooks/fm-notify.sh".source =
+      config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.claude/hooks/fm-notify.sh";
+  }
+  # The key list 1Password's SSH agent offers. Only a profile and platform with
+  # the desktop agent has one to read.
+  // lib.optionalAttrs overlay.onePasswordDesktop {
     ".config/1Password/ssh/agent.toml".source =
       config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.config/1Password/ssh/agent.toml";
   }
@@ -360,7 +412,7 @@ in
   # creates. Link it to the real macOS socket; 1Password's docs suggest this
   # alias to avoid the space in the real path. It dangles while 1Password is
   # not running, which is fine.
-  // lib.optionalAttrs (overlay.onePassword && pkgs.stdenv.isDarwin) {
+  // lib.optionalAttrs (overlay.onePasswordDesktop && isDarwin) {
     ".1password/agent.sock".source =
       config.lib.file.mkOutOfStoreSymlink
         "${config.home.homeDirectory}/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock";
@@ -435,6 +487,11 @@ in
     )
   '';
 
+  # Linux has no Xcode, so the /usr/bin ordering described in the script does not
+  # apply there: /usr/bin is not added (a stock Ubuntu has no C compiler anyway),
+  # and cgo is switched off so the build is the pure-Go one. Both pinned modules
+  # were built with CGO_ENABLED=0 for linux/amd64 to confirm they need no C
+  # toolchain; a future one that does will fail here with Go's own message.
   home.activation.installGoPackages = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
     # `go install` shells out to git to resolve VCS versions for modules
     # (e.g. pinned @<tag> refs), and to clang (via cgo) for deps that need a
@@ -451,7 +508,7 @@ in
     # and fail, aborting the entire switch under `set -e`.
     (
       export GOBIN="${config.home.homeDirectory}/go/bin"
-      export PATH="${pkgs.git}/bin:/usr/bin:$PATH"
+      export PATH="${pkgs.git}/bin:${lib.optionalString isDarwin "/usr/bin:"}$PATH"${lib.optionalString isLinux "\n      export CGO_ENABLED=0"}
       ${lib.concatMapStringsSep "\n      " (pkg: ''
         $DRY_RUN_CMD ${pkgs.go}/bin/go install "${pkg}" || true'') activeGoPackages}
     )
@@ -629,8 +686,9 @@ in
   # ~/.local/state rather than the repo checkout, since it's a derived
   # artifact and must never dirty the tracked, public checkout. Ordered after
   # writeBoundary like installTwg: the source is a static tracked file, so no
-  # other activation step needs to run first.
-  home.activation.buildDiaSkills = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+  # other activation step needs to run first. macOS only: Dia is not installed
+  # on Linux.
+  home.activation.buildDiaSkills = lib.mkIf isDarwin (lib.hm.dag.entryAfter [ "writeBoundary" ] ''
     SKILL_DIR="${dotfiles}/skills/write-blog-post"
     GENERATED_DIR="${config.home.homeDirectory}/.local/state/devtools/generated/dia-skills"
     GENERATED="$GENERATED_DIR/write-blog-post.txt"
@@ -674,7 +732,7 @@ in
     else
       echo "==> buildDiaSkills: $SKILL_DIR/SKILL.md not found; skipping." >&2
     fi
-  '';
+  '');
 
   # Stub every secretEnvVars key into ~/.env without touching values that are
   # already set, so adding a key to that list later tops up an existing file
@@ -787,8 +845,9 @@ in
 
   # Dracula theme for lazygit, merged into lazygit's own config.yml rather than
   # linked or overwritten: lazygit's config dir is per-platform (on macOS
-  # ~/Library/Application Support/lazygit, or $XDG_CONFIG_HOME/lazygit when set),
-  # so ask lazygit itself with `-cd`, and the user keeps whatever other keys they
+  # ~/Library/Application Support/lazygit, on Linux ~/.config/lazygit, or
+  # $XDG_CONFIG_HOME/lazygit when set), so ask lazygit itself with `-cd` --
+  # nothing here assumes either -- and the user keeps whatever other keys they
   # have there. `*` deep-merges with the repo winning; arrays are replaced, so
   # the theme colours are exactly the published ones.
   # Source: https://github.com/dracula/lazygit at f60ffa9e53d011739d86f0dcb681efacf3bc3cfb

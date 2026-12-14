@@ -10,6 +10,7 @@ Everything is reproducible and version controlled. Configuration files are symli
 | --- | --- |
 | macOS on Apple Silicon (`aarch64-darwin`) | Supported |
 | Windows on x86_64, in Git for Windows' bash | Supported |
+| Linux on x86_64 (Ubuntu 24.04) | Supported |
 | macOS on Intel | Not supported |
 | WSL | Not supported as the shell environment (the Windows path is native, not WSL); WSL2 is installed only as Docker Desktop's backend |
 
@@ -22,11 +23,11 @@ cd ~/developer/repos/devtools
 ./setup.sh --profile work       # or the work profile; see Profiles below
 ```
 
-`setup.sh` detects the OS and architecture and dispatches to the matching platform script: `setup/macOS.sh` on Apple Silicon, `setup/windows.sh` on Windows. On any other platform it prints what was detected and exits rather than attempting an install.
+`setup.sh` detects the OS and architecture and dispatches to the matching platform script: `setup/macOS.sh` on Apple Silicon, `setup/windows.sh` on Windows, `setup/linux.sh` on x86_64 Linux. On any other platform it prints what was detected and exits rather than attempting an install.
 
 Pass `--profile personal` or `--profile work` to pick what the machine gets (see [Profiles](#profiles)). The choice is recorded, so later runs and `devtools-rebuild` need no flag.
 
-On macOS nothing needs to be preinstalled; the setup script bootstraps Nix itself. On Windows, run it from Git for Windows' bash -- you already have that, since it is what cloned this repo.
+On macOS and Linux nothing needs to be preinstalled beyond `git` and `curl`; the setup script bootstraps Nix itself. On Windows, run it from Git for Windows' bash -- you already have that, since it is what cloned this repo.
 
 ### macOS
 
@@ -59,15 +60,32 @@ Expect UAC prompts during the winget step. Re-running is safe and is the support
 
 Two consequences worth knowing up front: the shell is **bash**, not zsh, and WezTerm launches it by default; and the `twg` CLI is installed there from Atlassian's Windows binary via `install.ps1`.
 
+### Linux
+
+Linux takes the macOS route where it can: Determinate Nix, then the same `home.nix` applied by standalone home-manager (`homeConfigurations.linux-<profile>` in `flake.nix`, with its own `nixos-26.05` nixpkgs). `setup/linux.sh` does the rest, and is idempotent:
+
+1. Installs Determinate Nix if `nix` is not already present.
+2. Symlinks the repo to `~/.dotfiles`.
+3. Installs, from apt (needs sudo, passwordless or from a terminal): Google Chrome (which `chrome-devtools-axi` drives), Docker Engine, and zsh. Each from the vendor's own signed repository or package, not Nix.
+4. Applies the profile with home-manager. The login user and home directory are the machine's own, passed to the flake as `DEVTOOLS_USER` and `DEVTOOLS_HOME`; nothing about `andrew` is baked in.
+5. Installs the herdr release binary (not in nixpkgs), pinned and checksummed, Claude Code with Anthropic's native installer (which then updates itself), and, on the personal profile, the Codex CLI with OpenAI's standalone installer.
+6. Makes zsh the login shell.
+7. Prints what is left for you: the empty secrets in `~/.env`, `twg login`, and `~/.gitconfig.local`.
+8. Checks that the tools it installs are on PATH, and exits 1 if one is missing.
+
+Run it as the login user, never as root. The machine is assumed to be a VM reached over SSH, so there is no 1Password desktop app: `SSH_AUTH_SOCK` is left alone so the agent your SSH client forwards keeps working, and commits sign through that agent with `ssh-keygen -Y sign`. Put the *public* half of the signing key in `~/.gitconfig.local`.
+
+**[`setup/windows-parity.md`](setup/windows-parity.md) has the Linux section**: every macOS entry with what Linux does about it, and the decisions behind it. The Linux path was run twice, end to end, in an `ubuntu:24.04` amd64 container; it has not been run on a real VM, and the file's last section lists what that leaves to check.
+
 ### Applying Changes Later
 
 After the first install, rebuild from anywhere with:
 
 ```bash
-devtools-rebuild    # symlinked onto PATH on both platforms
+devtools-rebuild    # symlinked onto PATH on every platform
 ```
 
-On macOS that runs `rebuild.sh` (`darwin-rebuild switch`); on Windows it re-runs `setup/windows.sh`, which is idempotent. Both read the machine's recorded profile; `devtools-rebuild --profile work` switches it.
+On macOS that runs `rebuild.sh` (`darwin-rebuild switch`); on Windows and Linux it re-runs `setup/windows.sh` or `setup/linux.sh`, which are idempotent. All read the machine's recorded profile; `devtools-rebuild --profile work` switches it.
 
 ### Profiles
 
@@ -82,7 +100,7 @@ The overlay lives in `profiles.nix` (and is repeated by hand in `setup/windows.s
 
 Commit signing stays on for both: `commit.gpgsign` and `gpg.format = ssh` are in the shared `home/.gitconfig`. The `work` profile sets no signer program and no key; the key comes only from `~/.gitconfig.local`, which `~/.gitconfig` includes unconditionally and which is never tracked. Add yours there after setup (the same reminder printed for `personal`).
 
-**Choosing a profile.** `setup.sh`, `setup/macOS.sh`, `setup/windows.sh` and `rebuild.sh` all accept `--profile personal|work` and reject anything else. The choice is written to `~/.config/devtools/profile` (outside the repo, one word) and read back when no flag is given; with neither, it is `personal`. On macOS `rebuild.sh` builds the flake output for that profile -- `mac-personal` or `mac-work`; plain `mac` is kept and is the personal one.
+**Choosing a profile.** `setup.sh`, `setup/macOS.sh`, `setup/windows.sh`, `setup/linux.sh` and `rebuild.sh` all accept `--profile personal|work` and reject anything else. The choice is written to `~/.config/devtools/profile` (outside the repo, one word) and read back when no flag is given; with neither, it is `personal`. On macOS `rebuild.sh` builds the flake output for that profile -- `mac-personal` or `mac-work`; plain `mac` is kept and is the personal one.
 
 On Apple silicon, `personal` also installs Rosetta 2 (a `postActivation` step in `configuration.nix`, skipped when already present and never fatal), because the CodeQL CLI's build tracer is an x86_64 binary. `work` has no CodeQL and so no Rosetta.
 
@@ -227,7 +245,7 @@ Git config is layered so shared settings stay tracked while machine-specific and
   -> ~/.gitconfig.local   machine-specific signing key and user.email, untracked
 ```
 
-`~/.gitconfig.os` points at `home/.gitconfig.macos` or `home/.gitconfig.windows` depending on the platform, or at the empty `home/.gitconfig.work` on the work profile. SSH follows the same pattern: a tracked `~/.ssh/config` includes `~/.ssh/config-os` (`config-macos`, `config-windows` or the empty `config-work`) and an untracked `~/.ssh/config.local` for personal hosts.
+`~/.gitconfig.os` points at `home/.gitconfig.macos`, `home/.gitconfig.windows` or `home/.gitconfig.linux` depending on the platform, or at the empty `home/.gitconfig.work` on the work profile (on macOS and Windows; Linux has no 1Password desktop app under either profile, so it always takes its own file). SSH follows the same pattern: a tracked `~/.ssh/config` includes `~/.ssh/config-os` (`config-macos`, `config-windows` or the empty `config-work`) and an untracked `~/.ssh/config.local` for personal hosts.
 
 On the personal profile 1Password acts as the SSH agent and signs commits, with the offered key declared in `home/.config/1Password/ssh/agent.toml`. On macOS git reaches it through the `SSH_AUTH_SOCK` socket, `~/.1password/agent.sock`, which devtools links to 1Password's real socket under `~/Library/Group Containers` (the link dangles while 1Password is not running); on Windows it listens on the OpenSSH agent named pipe, which only the native `ssh.exe` can speak, so `.gitconfig.windows` sets `core.sshCommand` to it by absolute path. The work profile has none of this and signs with the key named in `~/.gitconfig.local`.
 
@@ -250,7 +268,7 @@ Windows needs native symlinks for any of this, which is why `setup/windows.sh` t
 ## Repo Layout
 
 ```text
-flake.nix              Inputs (nixpkgs, nix-darwin, home-manager, nix-homebrew) and the mac-personal / mac-work hosts ("mac" = personal)
+flake.nix              Inputs (nixpkgs, nixpkgs-linux, nix-darwin, home-manager, nix-homebrew), the mac-personal / mac-work hosts ("mac" = personal) and the linux-personal / linux-work home configurations
 profiles.nix           The per-profile overlay: what the work profile removes from the base
 configuration.nix      System level: macOS defaults, Homebrew formulae and casks
 home.nix               User level: packages, zsh, dotfile symlinks, activation scripts
@@ -263,7 +281,8 @@ setup/no-mistakes.sh   The no-mistakes release binary from the andrew-codes fork
 setup/fork-tools.sh    The work profile's firstmate, cloned and kept current from the fork
 setup/macOS.sh         First-time bootstrap for macOS on Apple Silicon
 setup/windows.sh       Setup and rebuild for Windows; stands in for nix-darwin and home-manager
-setup/windows-parity.md  Every macOS entry mapped to its Windows decision
+setup/linux.sh         Setup and rebuild for Ubuntu on x86_64: Nix, apt tools, home-manager, herdr, login shell
+setup/windows-parity.md  Every macOS entry mapped to its Windows and Linux decision
 rebuild.sh             Apply changes on macOS (also on PATH as devtools-rebuild)
 home/                  Every tracked dotfile, symlinked into place
   bin/                 Custom commands -> ~/.local/bin
@@ -284,7 +303,7 @@ third-party-skills.txt Third-party skills: `<owner/repo> <git ref> <skill>`
 
 ## Customizing
 
-Anything that changes what is installed or configured needs a decision on both platforms, and a row in `setup/windows-parity.md`.
+Anything that changes what is installed or configured needs a decision on every platform, and a row for each in `setup/windows-parity.md`.
 
 | To add | Edit |
 | --- | --- |

@@ -16,6 +16,12 @@
 # (WORK_OMIT_WINGET_PACKAGES, WITH_FORK_TOOLS and the
 # `[ "$PROFILE" = personal ]` guards).
 # Change both together; setup/windows-parity.md records the mapping.
+#
+# Linux uses this file directly (flake.nix's `linux-<profile>` outputs), through
+# `overlayFor`, which adds what the platform itself rules out on top of the
+# profile. setup/linux.sh reads the profile name and nothing else from here; the
+# apt packages it installs (Chrome, Docker, Claude Code) are the same for both
+# profiles, as the casks they stand in for are.
 let
   # Every list a profile may remove from. Naming them all here keeps a
   # profile's `remove` from needing to spell out the ones it does not touch.
@@ -31,10 +37,15 @@ let
 
   mkProfile =
     { remove ? { }
-    , # 1Password is more than an install: it supplies the SSH agent socket,
+    , # Whether this profile uses 1Password at all: the `op` CLI, the service
+      # account token stubbed into ~/.env, and (on macOS and Windows) the app.
+      # See onePasswordDesktop for the part that is more than an install.
+      onePassword ? true
+    , # 1Password's desktop app as the SSH agent: it supplies the agent socket,
       # the agent.toml key list and the op-ssh-sign commit signer. A profile
       # without the app must also drop those, or every commit fails to sign.
-      onePassword ? true
+      # Always false on Linux, whatever the profile says; see `platforms`.
+      onePasswordDesktop ? onePassword
     , # firstmate from the andrew-codes fork, tracking its `main`. A profile
       # that sets this has home.nix (and setup/windows.sh) run
       # setup/fork-tools.sh. no-mistakes is not part of this: every profile
@@ -46,7 +57,7 @@ let
       rosetta ? true
     }: {
       remove = noRemovals // remove;
-      inherit onePassword forkTools rosetta;
+      inherit onePassword onePasswordDesktop forkTools rosetta;
     };
 
   overlays = {
@@ -71,17 +82,42 @@ let
           "codeql"
         ];
         masApps = [ "Dynamic Wallpaper Library" ];
-        packages = [ "kubeseal" "fluxcd" ];
+        # kubeseal and fluxcd come from nixpkgs on both OSes. The rest are in
+        # home.nix's Linux-only list, where they stand in for the brews and the
+        # codeql cask above.
+        packages = [ "kubeseal" "fluxcd" "weave-gitops" "telepresence2" "codeql" ];
+        # Go CLIs home.nix installs only on Linux, where gcx has no brew.
+        goPackages = [ "github.com/grafana/gcx/cmd/gcx" ];
         zshPlugins = [ "fluxcd" ]; # wraps the flux CLI, which work does not get
         bin = [ "k8s" ];           # kubectl with the home-ops kubeconfig from 1Password
       };
     };
+  };
+  # What a platform rules out whatever the profile says. Applied over the
+  # profile by `overlayFor`.
+  #
+  #   linux  1Password's desktop app is not there, and must not be assumed: the
+  #          machine is a headless VM reached over SSH. Pointing SSH_AUTH_SOCK at
+  #          the desktop agent's socket would also shadow the agent forwarded by
+  #          the SSH client (the Mac's 1Password), which is how this machine signs
+  #          commits and reaches GitHub, so none of the desktop-agent pieces
+  #          (SSH_AUTH_SOCK, agent.toml, op-ssh-sign, the IdentityAgent override)
+  #          exist there. `onePassword` stays as the profile says: the `op` CLI
+  #          and the service account token do work on a headless machine.
+  #          Rosetta is Apple's.
+  platforms = {
+    darwin = { };
+    linux = { onePasswordDesktop = false; rosetta = false; };
   };
 in
 {
   default = "personal";
   names = builtins.attrNames overlays;
   overlay = profile: overlays.${profile};
+
+  # The profile's overlay with its platform's restrictions applied. macOS's is
+  # the profile's own, unchanged, so its evaluation does not move.
+  overlayFor = { profile, platform }: overlays.${profile} // platforms.${platform};
 
   # `without removed list` is `list` minus every element named in `removed`.
   without = removed: builtins.filter (x: !(builtins.elem x removed));
