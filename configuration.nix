@@ -153,7 +153,7 @@ in
       # official release binary; it is autobumped upstream and `brew upgrade`
       # (onActivation.autoUpdate) tracks it.
       "codex"
-      # Infinitary, the AI studio app. Personal only. Its own tap's cask (the
+      # Infinitary, the AI studio app. Both profiles. Its own tap's cask (the
       # stable channel); brew bundle taps infinitary-labs/tap from the full name,
       # as it does for gitops above. A copy from Homebrew updates through
       # Homebrew, not inside the app.

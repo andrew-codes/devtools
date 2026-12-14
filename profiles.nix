@@ -79,7 +79,6 @@ let
           "claude"
           "chatgpt"
           "codex"
-          "infinitary-labs/tap/infinitary"
           "codeql"
         ];
         masApps = [ "Dynamic Wallpaper Library" ];
