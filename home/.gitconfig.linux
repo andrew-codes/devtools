@@ -1,0 +1,18 @@
+# Linux: a headless VM reached over SSH, with no 1Password desktop app, under
+# both profiles. Nothing here points at 1Password.
+#
+# Commit signing stays on (commit.gpgsign and gpg.format = ssh in ~/.gitconfig)
+# and git signs with its default ssh-keygen. With `user.signingkey` set to a
+# public key in ~/.gitconfig.local, ssh-keygen -Y sign asks the SSH agent for
+# the matching private key, and the agent is the one the SSH client forwarded
+# (the Mac's 1Password) -- so no private key is ever on this machine. That only
+# works while a session has a forwarded agent: SSH_AUTH_SOCK is deliberately not
+# set by home.nix on Linux, because setting it would shadow the forwarded one.
+#
+# No `gpg.ssh.program` and no `core.sshCommand`, for the same reason as the
+# empty .gitconfig.work.
+[core]
+	# ~/.gitconfig says `zed --wait`. Zed is a GUI editor, not installed on this
+	# machine, and cannot open from an SSH session anyway. This file is included
+	# after the [core] block there, so this wins.
+	editor = nvim
