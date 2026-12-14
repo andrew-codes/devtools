@@ -148,6 +148,11 @@ in
       # Codex desktop now ships inside the ChatGPT app; Homebrew's separate
       # codex-app cask is deprecated in favor of it.
       "chatgpt"   # personal only
+      # Infinitary, the AI studio app. Personal only. Its own tap's cask (the
+      # stable channel); brew bundle taps infinitary-labs/tap from the full name,
+      # as it does for gitops above. A copy from Homebrew updates through
+      # Homebrew, not inside the app.
+      "infinitary-labs/tap/infinitary"
       "1password"
       "1password-cli"
       "docker-desktop"
