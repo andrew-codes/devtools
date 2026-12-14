@@ -67,6 +67,7 @@ let
           "1password-cli"
           "claude"
           "chatgpt"
+          "infinitary-labs/tap/infinitary"
           "codeql"
         ];
         masApps = [ "Dynamic Wallpaper Library" ];
