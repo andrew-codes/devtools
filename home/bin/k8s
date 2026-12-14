@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# kubectl against the home-ops cluster: `k8s <anything>` is
+# `kubectl <anything>` with the home-ops kubeconfig from 1Password applied.
+# Personal profile only (profiles.nix `remove.bin` drops it from work).
+#
+# The kubeconfig goes from `op read` straight into kubectl through process
+# substitution. It is never written to a file, an env var or the terminal.
+
+# The 1Password reference of the home-ops kubeconfig: vault home-ops (the
+# OP_VAULT home-ops uses), item k8s, field config (home-ops saves the
+# kubeconfig as "k8s/config"). Change it here only. Not the agents vault's
+# read-only k8s-firstmate-readonly kubeconfig.
+KUBECONFIG_REF='op://home-ops/k8s/config'
+
+if ! command -v kubectl >/dev/null 2>&1; then
+  echo "k8s: kubectl is not installed or not on PATH" >&2
+  exit 127
+fi
+if ! command -v op >/dev/null 2>&1; then
+  echo "k8s: the 1Password CLI (op) is not installed or not on PATH" >&2
+  exit 127
+fi
+
+# A service account token (the agents vault one) would make op look only in
+# that vault, so home-ops would not be found. Use the signed-in app instead.
+unset OP_SERVICE_ACCOUNT_TOKEN
+
+if ! op whoami >/dev/null 2>&1; then
+  echo "k8s: op is not signed in; unlock 1Password (or run: op signin) and retry" >&2
+  exit 1
+fi
+
+exec kubectl --kubeconfig <(op read "$KUBECONFIG_REF") "$@"

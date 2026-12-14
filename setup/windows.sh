@@ -820,6 +820,11 @@ link "$DOTFILES/setup/windows.sh" "$HOME/.local/bin/devtools-rebuild"
 # The custom commands, one link each, exactly as home.nix does it.
 for script in "$SCRIPT_DIR"/home/bin/*; do
   name="$(basename "$script")"
+  # profiles.nix `remove.bin`: k8s needs the personal 1Password vault, so the
+  # work profile does not get it.
+  if [ "$PROFILE" = work ] && [ "$name" = k8s ]; then
+    continue
+  fi
   link "$DOTFILES/home/bin/$name" "$HOME/.local/bin/$name"
 done
 

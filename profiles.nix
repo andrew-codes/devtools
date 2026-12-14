@@ -26,6 +26,7 @@ let
     packages = [ ];  # home.packages, by package name (lib.getName)
     zshPlugins = [ ]; # oh-my-zsh plugins whose tool the profile drops
     goPackages = [ ]; # home.nix goPackages, by module path without the @version
+    bin = [ ];       # home/bin scripts, by file name, left unlinked from ~/.local/bin
   };
 
   mkProfile =
@@ -71,6 +72,7 @@ let
         masApps = [ "Dynamic Wallpaper Library" ];
         packages = [ "kubeseal" "fluxcd" ];
         zshPlugins = [ "fluxcd" ]; # wraps the flux CLI, which work does not get
+        bin = [ "k8s" ];           # kubectl with the home-ops kubeconfig from 1Password
       };
     };
   };
