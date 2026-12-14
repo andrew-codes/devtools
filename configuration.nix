@@ -148,6 +148,11 @@ in
       # Codex desktop now ships inside the ChatGPT app; Homebrew's separate
       # codex-app cask is deprecated in favor of it.
       "chatgpt"   # personal only
+      # Codex CLI (OpenAI's `codex` command), separate from the desktop app
+      # above. Personal only. homebrew-cask's `codex` cask installs the
+      # official release binary; it is autobumped upstream and `brew upgrade`
+      # (onActivation.autoUpdate) tracks it.
+      "codex"
       # Infinitary, the AI studio app. Personal only. Its own tap's cask (the
       # stable channel); brew bundle taps infinitary-labs/tap from the full name,
       # as it does for gitops above. A copy from Homebrew updates through

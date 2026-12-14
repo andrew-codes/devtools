@@ -67,6 +67,7 @@ let
           "1password-cli"
           "claude"
           "chatgpt"
+          "codex"
           "infinitary-labs/tap/infinitary"
           "codeql"
         ];

@@ -70,6 +70,7 @@ WINGET_PACKAGES=(
   Anthropic.ClaudeCode    # cask claude-code@latest
   Google.Chrome           # cask google-chrome; the browser chrome-devtools-axi launches
   Anthropic.Claude        # cask claude (Claude Desktop); personal only
+  OpenAI.Codex            # cask codex (Codex CLI); personal only
   BurntSushi.ripgrep.MSVC # pkgs.ripgrep
   sharkdp.fd              # pkgs.fd
   eza-community.eza       # pkgs.eza
@@ -114,6 +115,7 @@ WORK_OMIT_WINGET_PACKAGES=(
   AgileBits.1Password     # cask 1password
   AgileBits.1Password.CLI # cask 1password-cli
   Anthropic.Claude        # cask claude
+  OpenAI.Codex            # cask codex
   FluxCD.Flux             # pkgs.fluxcd
 )
 # gcx (Grafana CLI) has no winget package, so Windows builds it with `go install`
