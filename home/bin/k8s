@@ -30,4 +30,13 @@ if ! op whoami >/dev/null 2>&1; then
   exit 1
 fi
 
-exec kubectl --kubeconfig <(op read "$KUBECONFIG_REF") "$@"
+# home-ops stores the kubeconfig with every newline replaced by a literal
+# backslash-n (deploy.ts: kubeConfig.replace(/\n/g, "\\n")), so `op read` returns
+# one line that YAML rejects. Turn them back into real newlines; a value that
+# already has real newlines passes through unchanged. awk because BSD sed
+# cannot put a newline in a replacement, and awk is on macOS and Git Bash.
+decode_kubeconfig() {
+  awk '{ gsub(/\\n/, "\n"); print }'
+}
+
+exec kubectl --kubeconfig <(op read "$KUBECONFIG_REF" | decode_kubeconfig) "$@"
