@@ -39,6 +39,7 @@ is read; otherwise `personal`. Any other value is rejected.
 | Mac App Store `Dynamic Wallpaper Library` (`mas-apps.nix`) | - | **Skipped** on Windows: no Mac App Store. `setup/macOS.sh` skips it for `work` through `profiles.masAppLines`. |
 | `home.packages` `fluxcd` | `FluxCD.Flux` | **Implemented.** Filtered out of `WINGET_PACKAGES` for `work`. |
 | `home.packages` `kubeseal` | the pinned `kubeseal` release download (step 5) | **Implemented.** Not downloaded for `work`. |
+| `home/bin/k8s` (kubectl with the home-ops kubeconfig from 1Password), `personal` only | linked with the other `home/bin` scripts, except under `work` | **Implemented.** Same bash script, needs `op` (1Password CLI) and `kubectl`, both installed for `personal`. The `profiles.nix` `remove.bin` list is mirrored by a `work` guard in the link loop. No shell completion: the repo wires up none for `kubectl`. |
 | oh-my-zsh `fluxcd` plugin | - | **Skipped** on Windows: it is a zsh plugin (see Shell). On macOS it is dropped for `work`, since it wraps a CLI `work` does not get. |
 | `home.sessionVariables.SSH_AUTH_SOCK` -> 1Password socket | - | **Skipped** on Windows under every profile (see Shell). On macOS it is `personal` only. |
 | `~/.1password/agent.sock` link -> 1Password's macOS agent socket | - | **Skipped.** macOS `personal` only; Windows serves a named pipe, so there is no socket file to link. |

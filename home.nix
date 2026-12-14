@@ -372,7 +372,8 @@ in
       name = ".local/bin/${name}";
       value.source = config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/bin/${name}";
     })
-    (builtins.attrNames (builtins.readDir ./home/bin)))
+    # A profile can leave scripts out (k8s needs the personal 1Password vault).
+    (profiles.without overlay.remove.bin (builtins.attrNames (builtins.readDir ./home/bin))))
   # Hand-written skills (skills/<name>/), linked one by one into every harness.
   # The parent directories are left real on purpose: `npx skills`, `twg skills
   # install` and pi packages write third-party skills into them, and through a
