@@ -395,7 +395,8 @@ remove_stale_link() {
 echo "==> Step 4: applications and CLI tools (winget)"
 # Install-if-missing, never force-upgrade. That matches macOS, where brew
 # bundle installs what is missing and leaves installed versions alone
-# (homebrew.onActivation.upgrade is off), and it is what keeps a re-run fast.
+# (homebrew.onActivation.upgrade is off; backroom, macOS only, is the one
+# exception), and it is what keeps a re-run fast.
 for id in "${PROFILE_WINGET_PACKAGES[@]}"; do
   if winget list --id "$id" --exact --accept-source-agreements >/dev/null 2>&1; then
     echo "    $id (installed)"
