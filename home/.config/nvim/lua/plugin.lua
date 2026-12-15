@@ -6,13 +6,25 @@ end
 vim.opt.rtp:prepend(lazypath)
 -- lazy rewrites its lockfile on every install and update, and this config dir
 -- is a link into the dotfiles checkout, so the live lockfile sits in the data
--- dir and the tracked lazy-lock.json only seeds it. To bump pins, copy the
--- data-dir file back over the tracked one.
+-- dir and the tracked lazy-lock.json only seeds it. A copy of the last seed
+-- tells when the tracked pins changed, and then they replace the live file so
+-- `:Lazy restore` follows the repo. To bump pins, copy the data-dir file back
+-- over the tracked one.
 local lockfile = vim.fn.stdpath('data') .. '/lazy-lock.json'
+local seed = vim.fn.stdpath('data') .. '/lazy-lock.seed.json'
 local tracked = vim.fn.stdpath('config') .. '/lazy-lock.json'
-if not vim.uv.fs_stat(lockfile) and vim.uv.fs_stat(tracked) then
+local function read(path)
+  local f = io.open(path, 'rb')
+  if not f then return nil end
+  local text = f:read('*a')
+  f:close()
+  return text
+end
+local pins = read(tracked)
+if pins and (not vim.uv.fs_stat(lockfile) or read(seed) ~= pins) then
   vim.fn.mkdir(vim.fn.stdpath('data'), 'p')
   vim.uv.fs_copyfile(tracked, lockfile)
+  vim.uv.fs_copyfile(tracked, seed)
 end
 require('lazy').setup('plugins', {
   lockfile = lockfile,

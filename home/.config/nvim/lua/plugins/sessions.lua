@@ -11,12 +11,15 @@ return {
       local resession = require('resession')
       resession.setup(opts)
 
-      -- Resession maps path separators to '_', so '/tmp/a_b/c' and '/tmp/a/b_c'
-      -- would share a file. Percent-encoding the whole normalized folder is
-      -- injective, so every folder gets its own file.
+      -- One file per folder: resession maps path separators to '_', so
+      -- '/tmp/a_b/c' and '/tmp/a/b_c' would share a file, and encoding the
+      -- path itself can exceed a filename limit. The key is the folder's name
+      -- plus a hash of its full literal path. It is taken from the global
+      -- cwd, and env expansion is off so a folder named '$USER' stays itself.
       local function key()
-        local dir = vim.fs.normalize(vim.fn.getcwd())
-        return (dir:gsub('[^%w%-%.]', function(c) return ('%%%02X'):format(c:byte()) end))
+        local dir = vim.fs.normalize(vim.fn.getcwd(-1, -1), { expand_env = false })
+        local name = vim.fs.basename(dir):gsub('[^%w%-%.]', '_'):sub(1, 40)
+        return name .. '-' .. vim.fn.sha256(dir)
       end
 
       local function has_unsaved()
@@ -50,15 +53,20 @@ return {
         group = group,
         nested = true,
         callback = function()
-          if vim.fn.argc(-1) ~= 0 or vim.g.sessions_stdin then return end
-          adopted = key()
-          load(true)
+          -- Only an interactive workspace opts in; scripted --headless runs
+          -- and a restore refused over unsaved buffers leave the saved layout alone.
+          if #vim.api.nvim_list_uis() == 0 or vim.fn.argc(-1) ~= 0 or vim.g.sessions_stdin then return end
+          if load(true) then adopted = key() end
         end,
       })
       vim.api.nvim_create_autocmd('VimLeavePre', {
         group = group,
         callback = function()
-          if adopted then resession.save(adopted, { dir = 'dirsession', notify = false }) end
+          -- After a :cd the global cwd and buffers belong to another folder,
+          -- so they must not be written under the folder this nvim adopted.
+          if adopted and adopted == key() then
+            resession.save(adopted, { dir = 'dirsession', notify = false })
+          end
         end,
       })
 

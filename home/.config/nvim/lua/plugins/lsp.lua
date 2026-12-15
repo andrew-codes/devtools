@@ -12,6 +12,38 @@ local servers = {
 }
 
 local enabled = vim.tbl_map(function(s) return (s:gsub('@.*$', '')) end, servers)
+enabled = vim.tbl_filter(function(s) return s ~= 'sqlls' end, enabled)
+
+local M = {}
+
+-- sql-language-server's unpinned npm install resolves
+-- vscode-languageserver-protocol 3.18, whose export map no longer exposes the
+-- subpath the server requires, so it crashes at launch on any current Node.
+-- Pin the protocol package inside the server's own tree (3.17.5, the version
+-- Homebrew's build pins), and only start the server once the pin is in place,
+-- for fresh installs and for copies installed before the pin existed.
+function M.enable_sqlls(pkg)
+  local dir = pkg:get_install_path() .. '/node_modules/sql-language-server'
+  local function pinned()
+    local f = io.open(dir .. '/node_modules/vscode-languageserver-protocol/package.json')
+    if not f then return false end
+    local ok, json = pcall(vim.json.decode, f:read('*a'))
+    f:close()
+    return ok and json.version == '3.17.5'
+  end
+  if pinned() then return vim.lsp.enable('sqlls') end
+  local npm = vim.fn.has('win32') == 1 and { 'cmd', '/c', 'npm' } or { 'npm' }
+  vim.system(vim.list_extend(npm, {
+    'install', '--no-save', '--no-package-lock', '--omit=dev',
+    'vscode-languageserver-protocol@3.17.5',
+  }), { cwd = dir }, vim.schedule_wrap(function(res)
+    if res.code == 0 and pinned() then
+      vim.lsp.enable('sqlls')
+    else
+      vim.notify('sqlls not started: pinning vscode-languageserver-protocol failed\n' .. (res.stderr or ''), vim.log.levels.WARN)
+    end
+  end))
+end
 
 return {
   {
@@ -20,18 +52,14 @@ return {
     opts = {},
     config = function(_, opts)
       require('mason').setup(opts)
-      -- sql-language-server's unpinned npm install resolves
-      -- vscode-languageserver-protocol 3.18, whose export map no longer exposes
-      -- the subpath the server requires, so it crashes at launch on any
-      -- current Node. Pin the protocol package inside the server's own tree
-      -- (3.17.5, the version Homebrew's build pins).
-      require('mason-registry'):on('package:install:success', function(pkg)
-        if pkg.name ~= 'sqlls' then return end
-        local npm = vim.fn.has('win32') == 1 and { 'cmd', '/c', 'npm' } or { 'npm' }
-        vim.system(vim.list_extend(npm, {
-          'install', '--no-save', '--no-package-lock', '--omit=dev',
-          'vscode-languageserver-protocol@3.17.5',
-        }), { cwd = pkg:get_install_path() .. '/node_modules/sql-language-server' })
+      -- sqlls is not in mason-lspconfig's allow-list: it is enabled by
+      -- `enable_sqlls` once the pin below is in place.
+      local registry = require('mason-registry')
+      registry:on('package:install:success', function(pkg)
+        if pkg.name == 'sqlls' then M.enable_sqlls(pkg) end
+      end)
+      vim.schedule(function()
+        if registry.is_installed('sqlls') then M.enable_sqlls(registry.get_package('sqlls')) end
       end)
     end,
   },
@@ -55,9 +83,11 @@ return {
     lazy = false,
     dependencies = { 'mason-org/mason.nvim' },
     opts = {
-      ensure_installed = {
-        'prettier', 'sqlfmt', 'debugpy', 'js-debug-adapter', 'bash-debug-adapter',
-      },
+      -- The bash adapter is not registered on native Windows (see debug.lua).
+      ensure_installed = vim.list_extend(
+        { 'prettier', 'sqlfmt', 'debugpy', 'js-debug-adapter' },
+        vim.fn.has('win32') == 1 and {} or { 'bash-debug-adapter' }
+      ),
     },
   },
 }
