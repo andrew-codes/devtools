@@ -1,8 +1,9 @@
 # Machine profiles: one shared base configuration, plus a small overlay per
 # profile that only removes from it.
 #
-#   personal  everything in the base. The default whenever nothing selects a
-#             profile, so existing machines and unflagged runs are unchanged.
+#   personal  the base minus backroom, which only work installs. The default
+#             whenever nothing selects a profile, so existing machines and
+#             unflagged runs are unchanged.
 #   work      the base minus 1Password and a few tools the work machine does
 #             not get, with firstmate taken from andrew-codes' fork
 #             (setup/fork-tools.sh).
@@ -61,7 +62,9 @@ let
     };
 
   overlays = {
-    personal = mkProfile { };
+    personal = mkProfile {
+      remove.brews = [ "andrew-codes/tap/backroom" ];
+    };
 
     work = mkProfile {
       onePassword = false;

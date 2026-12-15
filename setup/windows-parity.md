@@ -22,7 +22,8 @@ A machine has a **profile**, `personal` or `work`. `personal` is everything
 installed before profiles existed and is the default whenever nothing selects
 one. `work` is the same base minus an overlay that removes, plus one difference
 that swaps rather than removes: firstmate comes from the
-`andrew-codes` fork (see the rows below). `profiles.nix` holds the overlay for macOS, and
+`andrew-codes` fork (see the rows below). On macOS `work` also installs one
+package that `personal` does not, `backroom` (see Applications). `profiles.nix` holds the overlay for macOS, and
 `setup/windows.sh` repeats it by hand (`WORK_OMIT_WINGET_PACKAGES`,
 `WITH_1PASSWORD`, `WITH_KUBESEAL`, `WITH_FORK_TOOLS`) because Nix cannot evaluate here. Change both
 together. Linux evaluates `profiles.nix` itself, so it needs no copy.
@@ -126,6 +127,7 @@ WSL distribution, and the script never starts Docker Desktop.
 | `gcx` (Homebrew core brew, Grafana CLI) | `go install github.com/grafana/gcx/cmd/gcx@v1.8.0` (step 7, `GCX_GO_PACKAGE`) | **Implemented**, `personal` only; `work` removes the brew and skips the `go install`. No winget package exists (`manifests/g/Grafana` is absent from `microsoft/winget-pkgs`). Upstream's release zip is not used because this repo prefers Go's checksum-verified module path. The pin is duplicated by hand from the Homebrew version; bump together. `go install` does not stamp `gcx version` via ldflags like the release build. The service account token is held in the OS credential store on both platforms. Windows path not executed by the author. |
 | `datawire/blackbird/telepresence` | - | **Deferred.** macOS `personal` only. No winget package; the Windows install needs an elevated daemon service, so run Ambassador's own installer on demand. |
 | cask `infinitary-labs/tap/infinitary` (Infinitary, the AI studio app) | - | **Deferred** on Windows, both profiles on macOS (installed from the project's own tap, `infinitary-labs/tap`, since homebrew-cask has no cask). No winget package exists (`microsoft/winget-pkgs` has no Infinitary manifest). The only Windows route is `Infinitary-<version>-windows-x64-setup.exe` from `infinitary-labs/infinitary-apps` releases, which the project says is not yet signed with a certificate Microsoft verifies, so it would be a pinned, unsigned installer that warns twice and does not update through winget. Revisit when a winget package or a signed installer exists. |
+| brew `andrew-codes/tap/backroom` (ephemeral local VMs for agents) | - | **Deferred** on Windows, `work` only on macOS. Every macOS rebuild upgrades it to the version in the tap (`--upgrade-formulae` in `configuration.nix`); other brews stay at their installed version. No winget package exists (`microsoft/winget-pkgs` has no backroom manifest). The Windows route is `backroom_<version>_windows_amd64.zip` from `andrew-codes/backroom` releases, which needs a download step that also upgrades. |
 
 ## CLI toolchain (`home.packages`)
 
@@ -344,6 +346,7 @@ what to watch.
 | `1password-cli` (cask, `personal`) | nixpkgs `_1password-cli` | **Implemented**, `personal` only (gated by `onePassword`). The `op` CLI and a service-account token work headless. 2.34.0, unfree. |
 | `raycast`, `thebrowsercompany-dia`, `logi-options+`, `claude` (desktop), `chatgpt` | - | **Skipped.** macOS apps with no Linux build wanted here. `home.activation.buildDiaSkills` is macOS-only for the same reason. |
 | `infinitary-labs/tap/infinitary` | - | **Skipped.** The VM's Infinitary is installed by home-ops (its `.deb`, pinned and checksummed, with the desktop and polkit it needs), not by devtools. |
+| `andrew-codes/tap/backroom` (brew, `work`) | - | **Deferred.** Not in nixpkgs. The Linux route is `backroom_<version>_linux_amd64.tar.gz` from `andrew-codes/backroom` releases, which needs a download step that also upgrades. |
 
 ## CLI toolchain (`home.packages`)
 

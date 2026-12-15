@@ -120,7 +120,12 @@ in
     # installed out of band (bash, git, gcc, ghostty, ...) survives a rebuild.
     onActivation.cleanup = "none";
     onActivation.autoUpdate = true;
-    onActivation.extraFlags = [ "--force" ];
+    # A rebuild leaves installed packages at their version (onActivation.upgrade
+    # is off). backroom is the exception: it follows its latest release. The flag
+    # takes the short name; brew silently ignores the full tap name here.
+    onActivation.extraFlags = [ "--force" ]
+      ++ lib.optional (!(builtins.elem "andrew-codes/tap/backroom" overlay.remove.brews))
+        "--upgrade-formulae=backroom";
     # What each profile drops from these two lists is in profiles.nix.
     brews = profiles.without overlay.remove.brews [
       "herdr"
@@ -140,6 +145,9 @@ in
       # release version stamped in, and `brew upgrade` tracks upstream. Its
       # service account token lives in the OS keychain, not in this repo.
       "gcx"
+      # backroom, ephemeral local VMs for agents; work only. Its release workflow
+      # publishes the formula to andrew-codes/tap.
+      "andrew-codes/tap/backroom"
     ];
     casks = profiles.without overlay.remove.casks [
       "wezterm"
