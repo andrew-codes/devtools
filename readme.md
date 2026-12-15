@@ -164,9 +164,9 @@ Scripts in `home/bin/` are symlinked individually into `~/.local/bin`. They are 
 
 ### CLI Toolchain
 
-Installed from nixpkgs on macOS: `ripgrep`, `fd`, `eza`, `fzf`, `jq`, `yq`, `lazygit`, `neovim`, `uv`, `shfmt`, `gh`, `kubectl`, `kubeseal`, `fluxcd`, `terraform`, `ansible`, `volta`. The Hack Nerd Font comes from the `font-hack-nerd-font` Homebrew cask. The work profile drops `kubeseal` and `fluxcd`.
+Installed from nixpkgs on macOS: `ripgrep`, `fd`, `eza`, `fzf`, `jq`, `yq`, `lazygit`, `neovim`, `uv`, `shfmt`, `bash`, `python3`, `dotnet-sdk_8`, `powershell`, `gh`, `kubectl`, `kubeseal`, `fluxcd`, `terraform`, `ansible`, `volta`. The Hack Nerd Font comes from the `font-hack-nerd-font` Homebrew cask. The work profile drops `kubeseal` and `fluxcd`.
 
-The same set comes from `winget` on Windows, except `ansible` (no Windows control node), `kubeseal` and the Hack Nerd Font (no winget package -- taken from their pinned upstream releases). `setup/windows-parity.md` lists every id.
+The same set comes from `winget` on Windows, except `ansible` (no Windows control node), `bash` (the Unix shell is Git Bash), `kubeseal` and the Hack Nerd Font (no winget package -- taken from their pinned upstream releases). `setup/windows-parity.md` lists every id.
 
 Node.js is managed by [Volta](https://volta.sh/), which pins each global CLI to the Node version it was installed with, so changing your default Node version never breaks an installed tool.
 
