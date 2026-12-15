@@ -31,16 +31,8 @@ function M.enable_sqlls(pkg)
     f:close()
     return ok and json.version == '3.17.5'
   end
-  local function enable()
-    vim.lsp.enable('sqlls')
-    -- Buffers opened while the pin was being repaired never got a FileType
-    -- event after sqlls became enabled, so replay it to attach them.
-    for _, b in ipairs(vim.api.nvim_list_bufs()) do
-      if vim.api.nvim_buf_is_loaded(b) and (vim.bo[b].filetype == 'sql' or vim.bo[b].filetype == 'mysql') then
-        vim.api.nvim_exec_autocmds('FileType', { buffer = b })
-      end
-    end
-  end
+  -- vim.lsp.enable attaches already-open buffers itself once nvim has started.
+  local function enable() vim.lsp.enable('sqlls') end
   if pinned() then return enable() end
   local npm = vim.fn.has('win32') == 1 and { 'cmd', '/c', 'npm' } or { 'npm' }
   vim.system(vim.list_extend(npm, {
@@ -81,10 +73,28 @@ return {
     config = function(_, opts)
       -- Neovim detects compose files as plain yaml, which the compose server's
       -- filetype list ('yaml.docker-compose') never matches.
-      vim.filetype.add({ filename = {
-        ['docker-compose.yml'] = 'yaml.docker-compose', ['docker-compose.yaml'] = 'yaml.docker-compose',
-        ['compose.yml'] = 'yaml.docker-compose', ['compose.yaml'] = 'yaml.docker-compose',
-      } })
+      -- Ansible and Helm files, likewise, are 'yaml' (or nothing) to Neovim but
+      -- 'yaml.ansible' and 'helm' to their servers.
+      vim.filetype.add({
+        filename = {
+          ['docker-compose.yml'] = 'yaml.docker-compose', ['docker-compose.yaml'] = 'yaml.docker-compose',
+          ['compose.yml'] = 'yaml.docker-compose', ['compose.yaml'] = 'yaml.docker-compose',
+          ['playbook.yml'] = 'yaml.ansible', ['playbook.yaml'] = 'yaml.ansible',
+        },
+        pattern = {
+          ['.*/playbooks/.*%.ya?ml'] = 'yaml.ansible',
+          ['.*/roles/.-/tasks/.*%.ya?ml'] = 'yaml.ansible',
+          ['.*/roles/.-/handlers/.*%.ya?ml'] = 'yaml.ansible',
+          ['.*/roles/.-/defaults/.*%.ya?ml'] = 'yaml.ansible',
+          ['.*/roles/.-/vars/.*%.ya?ml'] = 'yaml.ansible',
+          -- Helm: Neovim has no detection of its own; only inside a chart.
+          ['.*/templates/.*%.ya?ml'] = function(path) if vim.fs.root(path, 'Chart.yaml') then return 'helm' end end,
+          ['.*/templates/.*%.tpl'] = function(path) if vim.fs.root(path, 'Chart.yaml') then return 'helm' end end,
+          ['.*/values[^/]*%.ya?ml'] = function(path)
+            if vim.uv.fs_stat(vim.fs.dirname(path) .. '/Chart.yaml') then return 'yaml.helm-values' end
+          end,
+        },
+      })
       -- The omnisharp build mason ships targets .NET 6; the SDK in home.nix is
       -- newer, so let it run on the newest installed runtime.
       vim.lsp.config('omnisharp', { cmd_env = { DOTNET_ROLL_FORWARD = 'Major' } })
