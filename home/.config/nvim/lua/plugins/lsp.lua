@@ -75,11 +75,16 @@ return {
       -- filetype list ('yaml.docker-compose') never matches.
       -- Ansible and Helm files, likewise, are 'yaml' (or nothing) to Neovim but
       -- 'yaml.ansible' and 'helm' to their servers.
-      -- CI workflow files keep their own filetype, so a workflow named
-      -- playbook.yml or compose.yml still reaches the workflow server.
+      -- Files directly inside the directories gh_actions_ls accepts as roots
+      -- keep plain yaml, so a workflow named playbook.yml or compose.yml still
+      -- reaches the workflow server.
       local function outside_workflows(ft)
         return function(path)
-          if not path:find('/%.?%w+/workflows/') then return ft end
+          local parent = vim.fs.dirname(path)
+          for _, d in ipairs({ '.github', '.forgejo', '.gitea' }) do
+            if vim.endswith(parent, '/' .. d .. '/workflows') then return end
+          end
+          return ft
         end
       end
       local function in_chart(ft)
