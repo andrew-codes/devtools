@@ -23,8 +23,15 @@ end
 local pins = read(tracked)
 if pins and (not vim.uv.fs_stat(lockfile) or read(seed) ~= pins) then
   vim.fn.mkdir(vim.fn.stdpath('data'), 'p')
-  vim.uv.fs_copyfile(tracked, lockfile)
-  vim.uv.fs_copyfile(tracked, seed)
+  -- The seed advances only after the live copy worked, or a failed copy
+  -- would leave stale pins that later startups take for current.
+  local ok, err = vim.uv.fs_copyfile(tracked, lockfile)
+  if ok then
+    ok, err = vim.uv.fs_copyfile(tracked, seed)
+  end
+  if not ok then
+    vim.notify('nvim: could not refresh lazy-lock.json from the tracked pins: ' .. tostring(err), vim.log.levels.WARN)
+  end
 end
 require('lazy').setup('plugins', {
   lockfile = lockfile,

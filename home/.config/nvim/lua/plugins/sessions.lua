@@ -56,6 +56,12 @@ return {
           -- Only an interactive workspace opts in; scripted --headless runs
           -- and a restore refused over unsaved buffers leave the saved layout alone.
           if #vim.api.nvim_list_uis() == 0 or vim.fn.argc(-1) ~= 0 or vim.g.sessions_stdin then return end
+          -- `nvim -c 'edit file'` opens its file before VimEnter without
+          -- adding an argument; only an untouched empty workspace is restored over.
+          local bufs = vim.api.nvim_list_bufs()
+          if #bufs > 1 or vim.api.nvim_buf_get_name(bufs[1]) ~= ''
+            or vim.bo[bufs[1]].modified or vim.api.nvim_buf_line_count(bufs[1]) > 1
+            or #vim.api.nvim_buf_get_lines(bufs[1], 0, 1, false)[1] > 0 then return end
           if load(true) then adopted = key() end
         end,
       })

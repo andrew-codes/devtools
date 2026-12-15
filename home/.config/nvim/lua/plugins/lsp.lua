@@ -31,14 +31,24 @@ function M.enable_sqlls(pkg)
     f:close()
     return ok and json.version == '3.17.5'
   end
-  if pinned() then return vim.lsp.enable('sqlls') end
+  local function enable()
+    vim.lsp.enable('sqlls')
+    -- Buffers opened while the pin was being repaired never got a FileType
+    -- event after sqlls became enabled, so replay it to attach them.
+    for _, b in ipairs(vim.api.nvim_list_bufs()) do
+      if vim.api.nvim_buf_is_loaded(b) and (vim.bo[b].filetype == 'sql' or vim.bo[b].filetype == 'mysql') then
+        vim.api.nvim_exec_autocmds('FileType', { buffer = b })
+      end
+    end
+  end
+  if pinned() then return enable() end
   local npm = vim.fn.has('win32') == 1 and { 'cmd', '/c', 'npm' } or { 'npm' }
   vim.system(vim.list_extend(npm, {
     'install', '--no-save', '--no-package-lock', '--omit=dev',
     'vscode-languageserver-protocol@3.17.5',
   }), { cwd = dir }, vim.schedule_wrap(function(res)
     if res.code == 0 and pinned() then
-      vim.lsp.enable('sqlls')
+      enable()
     else
       vim.notify('sqlls not started: pinning vscode-languageserver-protocol failed\n' .. (res.stderr or ''), vim.log.levels.WARN)
     end
@@ -69,6 +79,12 @@ return {
     dependencies = { 'mason-org/mason.nvim', 'neovim/nvim-lspconfig' },
     opts = { ensure_installed = servers, automatic_enable = enabled },  -- an allow-list: unlisted installs stay off
     config = function(_, opts)
+      -- Neovim detects compose files as plain yaml, which the compose server's
+      -- filetype list ('yaml.docker-compose') never matches.
+      vim.filetype.add({ filename = {
+        ['docker-compose.yml'] = 'yaml.docker-compose', ['docker-compose.yaml'] = 'yaml.docker-compose',
+        ['compose.yml'] = 'yaml.docker-compose', ['compose.yaml'] = 'yaml.docker-compose',
+      } })
       -- The omnisharp build mason ships targets .NET 6; the SDK in home.nix is
       -- newer, so let it run on the newest installed runtime.
       vim.lsp.config('omnisharp', { cmd_env = { DOTNET_ROLL_FORWARD = 'Major' } })
