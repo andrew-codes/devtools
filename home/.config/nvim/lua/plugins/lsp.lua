@@ -75,21 +75,34 @@ return {
       -- filetype list ('yaml.docker-compose') never matches.
       -- Ansible and Helm files, likewise, are 'yaml' (or nothing) to Neovim but
       -- 'yaml.ansible' and 'helm' to their servers.
+      -- CI workflow files keep their own filetype, so a workflow named
+      -- playbook.yml or compose.yml still reaches the workflow server.
+      local function outside_workflows(ft)
+        return function(path)
+          if not path:find('/%.?%w+/workflows/') then return ft end
+        end
+      end
+      local function in_chart(ft)
+        return function(path) if vim.fs.root(path, 'Chart.yaml') then return ft end end
+      end
       vim.filetype.add({
         filename = {
-          ['docker-compose.yml'] = 'yaml.docker-compose', ['docker-compose.yaml'] = 'yaml.docker-compose',
-          ['compose.yml'] = 'yaml.docker-compose', ['compose.yaml'] = 'yaml.docker-compose',
-          ['playbook.yml'] = 'yaml.ansible', ['playbook.yaml'] = 'yaml.ansible',
+          ['docker-compose.yml'] = outside_workflows('yaml.docker-compose'),
+          ['docker-compose.yaml'] = outside_workflows('yaml.docker-compose'),
+          ['compose.yml'] = outside_workflows('yaml.docker-compose'),
+          ['compose.yaml'] = outside_workflows('yaml.docker-compose'),
+          ['playbook.yml'] = outside_workflows('yaml.ansible'),
+          ['playbook.yaml'] = outside_workflows('yaml.ansible'),
         },
         pattern = {
-          ['.*/playbooks/.*%.ya?ml'] = 'yaml.ansible',
-          ['.*/roles/.-/tasks/.*%.ya?ml'] = 'yaml.ansible',
-          ['.*/roles/.-/handlers/.*%.ya?ml'] = 'yaml.ansible',
-          ['.*/roles/.-/defaults/.*%.ya?ml'] = 'yaml.ansible',
-          ['.*/roles/.-/vars/.*%.ya?ml'] = 'yaml.ansible',
+          ['.*/playbooks/.*%.ya?ml'] = outside_workflows('yaml.ansible'),
+          ['.*/roles/.-/tasks/.*%.ya?ml'] = outside_workflows('yaml.ansible'),
+          ['.*/roles/.-/handlers/.*%.ya?ml'] = outside_workflows('yaml.ansible'),
+          ['.*/roles/.-/defaults/.*%.ya?ml'] = outside_workflows('yaml.ansible'),
+          ['.*/roles/.-/vars/.*%.ya?ml'] = outside_workflows('yaml.ansible'),
           -- Helm: Neovim has no detection of its own; only inside a chart.
-          ['.*/templates/.*%.ya?ml'] = function(path) if vim.fs.root(path, 'Chart.yaml') then return 'helm' end end,
-          ['.*/templates/.*%.tpl'] = function(path) if vim.fs.root(path, 'Chart.yaml') then return 'helm' end end,
+          ['.*/templates/.*%.ya?ml'] = in_chart('helm'),
+          ['.*/templates/.*%.tpl'] = in_chart('helm'),
           ['.*/values[^/]*%.ya?ml'] = function(path)
             if vim.uv.fs_stat(vim.fs.dirname(path) .. '/Chart.yaml') then return 'yaml.helm-values' end
           end,
