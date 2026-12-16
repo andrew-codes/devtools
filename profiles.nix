@@ -85,10 +85,10 @@ let
           "codeql"
         ];
         masApps = [ "Dynamic Wallpaper Library" ];
-        # kubeseal and fluxcd come from nixpkgs on both OSes. The rest are in
-        # home.nix's Linux-only list, where they stand in for the brews and the
-        # codeql cask above.
-        packages = [ "kubeseal" "fluxcd" "weave-gitops" "telepresence2" "codeql" ];
+        # kubeseal, fluxcd and cloudflared come from nixpkgs on both OSes. The
+        # rest are in home.nix's Linux-only list, where they stand in for the
+        # brews and the codeql cask above.
+        packages = [ "kubeseal" "fluxcd" "cloudflared" "weave-gitops" "telepresence2" "codeql" ];
         # Go CLIs home.nix installs only on Linux, where gcx has no brew.
         goPackages = [ "github.com/grafana/gcx/cmd/gcx" ];
         zshPlugins = [ "fluxcd" ]; # wraps the flux CLI, which work does not get

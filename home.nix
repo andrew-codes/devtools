@@ -140,6 +140,7 @@ in
     kubeseal
     gh
     fluxcd     # flux CLI
+    cloudflared # Cloudflare Tunnel CLI; the command only, no tunnel service
     kubectl
     terraform
     ansible

@@ -94,7 +94,7 @@ Not every machine gets the same tools: a work machine may not be allowed 1Passwo
 | Profile | What it is |
 | --- | --- |
 | `personal` | Everything in this repo except backroom, which only `work` installs (macOS). The default whenever nothing selects a profile, so existing machines behave as before. |
-| `work` | The base without 1Password and its CLI, gitops, telepresence, CodeQL, Dynamic Wallpaper Library, fluxcd, kubeseal and the `k8s` command, and with firstmate taken from the `andrew-codes` fork (see [Fork tools](#fork-tools-work-profile)). |
+| `work` | The base without 1Password and its CLI, gitops, telepresence, CodeQL, Dynamic Wallpaper Library, fluxcd, kubeseal, cloudflared and the `k8s` command, and with firstmate taken from the `andrew-codes` fork (see [Fork tools](#fork-tools-work-profile)). |
 
 The overlay lives in `profiles.nix` (and is repeated by hand in `setup/windows.sh`, since Nix cannot run there). The `work` profile also drops everything that existed only to serve 1Password: the `SSH_AUTH_SOCK` override, the `~/.1password/agent.sock` link, the `~/.config/1Password/ssh/agent.toml` link, the `op-ssh-sign` signer and `core.sshCommand` pin in the OS-specific git config, the 1Password `IdentityAgent` in the OS-specific ssh config, and on Windows the OpenSSH client step and 1Password signing step.
 
@@ -164,7 +164,7 @@ Scripts in `home/bin/` are symlinked individually into `~/.local/bin`. They are 
 
 ### CLI Toolchain
 
-Installed from nixpkgs on macOS: `ripgrep`, `fd`, `eza`, `fzf`, `jq`, `yq`, `lazygit`, `neovim`, `uv`, `shfmt`, `bash`, `python3`, `dotnet-sdk_8`, `powershell`, `gh`, `kubectl`, `kubeseal`, `fluxcd`, `terraform`, `ansible`, `volta`. The Hack Nerd Font comes from the `font-hack-nerd-font` Homebrew cask. The work profile drops `kubeseal` and `fluxcd`.
+Installed from nixpkgs on macOS: `ripgrep`, `fd`, `eza`, `fzf`, `jq`, `yq`, `lazygit`, `neovim`, `uv`, `shfmt`, `bash`, `python3`, `dotnet-sdk_8`, `powershell`, `gh`, `kubectl`, `kubeseal`, `fluxcd`, `cloudflared`, `terraform`, `ansible`, `volta`. The Hack Nerd Font comes from the `font-hack-nerd-font` Homebrew cask. The work profile drops `kubeseal`, `fluxcd` and `cloudflared`.
 
 The same set comes from `winget` on Windows, except `ansible` (no Windows control node), `bash` (the Unix shell is Git Bash), `kubeseal` and the Hack Nerd Font (no winget package -- taken from their pinned upstream releases). `setup/windows-parity.md` lists every id.
 
