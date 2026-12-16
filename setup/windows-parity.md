@@ -44,6 +44,7 @@ is read; otherwise `personal`. Any other value is rejected.
 | brews `weaveworks/tap/gitops`, `datawire/blackbird/telepresence` | - | **Skipped** on Windows: neither is installed there under any profile (see Applications). |
 | Mac App Store `Dynamic Wallpaper Library` (`mas-apps.nix`) | - | **Skipped** on Windows: no Mac App Store. `setup/macOS.sh` skips it for `work` through `profiles.masAppLines`. |
 | `home.packages` `fluxcd` | `FluxCD.Flux` | **Implemented.** Filtered out of `WINGET_PACKAGES` for `work`. |
+| `home.packages` `cloudflared` | `Cloudflare.cloudflared` | **Implemented.** Filtered out of `WINGET_PACKAGES` for `work`. |
 | `home.packages` `kubeseal` | the pinned `kubeseal` release download (step 5) | **Implemented.** Not downloaded for `work`. |
 | `home/bin/k8s` (kubectl with the home-ops kubeconfig from 1Password), `personal` only | linked with the other `home/bin` scripts, except under `work` | **Implemented.** Same bash script, needs `op` (1Password CLI) and `kubectl`, both installed for `personal`. The `profiles.nix` `remove.bin` list is mirrored by a `work` guard in the link loop. No shell completion: the repo wires up none for `kubectl`. |
 | oh-my-zsh `fluxcd` plugin | - | **Skipped** on Windows: it is a zsh plugin (see Shell). On macOS it is dropped for `work`, since it wraps a CLI `work` does not get. |
@@ -154,6 +155,7 @@ WSL distribution, and the script never starts Docker Desktop.
 | `gh` | `GitHub.cli` | **Implemented.** |
 | `kubectl` | `Kubernetes.kubectl` | **Implemented.** |
 | `fluxcd` | `FluxCD.Flux` | **Implemented.** `personal` only. |
+| `cloudflared` | `Cloudflare.cloudflared` | **Implemented.** `personal` only. Id verified against `microsoft/winget-pkgs`. Installs the command only: no platform registers a tunnel service, and `cloudflared tunnel login` is run by hand. |
 | `terraform` | `Hashicorp.Terraform` | **Implemented.** |
 | `volta` | `Volta.Volta` | **Implemented.** `VOLTA_HOME` is forced to `~/.volta` so one path works on both platforms. |
 | `kubeseal` | GitHub release binary | **Implemented, fallback.** `personal` only. No winget package at all. The release is a single static binary, pinned by version in the script. |
@@ -262,7 +264,7 @@ priority order:
    neither installs. Open a new shell on Windows after setup so the `zed` shim
    is on PATH.
 7. **The `work` profile on Windows** (`--profile work`) was only dry-read, like
-   the rest. Check that the winget list loses exactly the three ids above, that
+   the rest. Check that the winget list loses exactly the ids in `WORK_OMIT_WINGET_PACKAGES`, that
    step 7 runs `setup/no-mistakes.sh` (the release `.zip` extracted with
    PowerShell, `~/go/bin/no-mistakes.exe` replaced; the macOS path was run, the
    Windows path handling - `cygpath`, `Expand-Archive`, replacing a running
@@ -352,7 +354,7 @@ what to watch.
 
 | macOS | Linux | Decision |
 | --- | --- | --- |
-| everything in `home.packages` (`ripgrep` ... `go`) | the same list, from nixpkgs | **Implemented.** Unchanged, one `home.nix`. `work` still drops `kubeseal` and `fluxcd`. |
+| everything in `home.packages` (`ripgrep` ... `go`) | the same list, from nixpkgs | **Implemented.** Unchanged, one `home.nix`. `work` still drops `kubeseal`, `fluxcd` and `cloudflared`. |
 | - | `tmux`, `weave-gitops`, `telepresence2`, `codeql`, `nerd-fonts.hack`, `_1password-cli` | **Implemented.** The `lib.optionals isLinux` block in `home.nix`: what macOS gets from Homebrew, taken from nixpkgs. |
 
 ## Agent harness

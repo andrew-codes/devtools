@@ -89,6 +89,7 @@ WINGET_PACKAGES=(
   GitHub.cli              # pkgs.gh
   Kubernetes.kubectl      # pkgs.kubectl
   FluxCD.Flux             # pkgs.fluxcd
+  Cloudflare.cloudflared  # pkgs.cloudflared; personal only
   Hashicorp.Terraform     # pkgs.terraform
   Volta.Volta             # pkgs.volta
   GoLang.Go               # pkgs.go on macOS; the Go CLIs need a real toolchain on PATH
@@ -120,6 +121,7 @@ WORK_OMIT_WINGET_PACKAGES=(
   Anthropic.Claude        # cask claude
   OpenAI.Codex            # cask codex
   FluxCD.Flux             # pkgs.fluxcd
+  Cloudflare.cloudflared  # pkgs.cloudflared
 )
 # gcx (Grafana CLI) has no winget package, so Windows builds it with `go install`
 # at a pinned tag. Personal only (profiles.nix: work removes the gcx brew).
