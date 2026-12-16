@@ -29,6 +29,14 @@ let
     darwin = if overlay.onePasswordDesktop then ".gitconfig.macos" else ".gitconfig.work";
     linux = ".gitconfig.linux";
   }.${platform};
+  # Where the tracked home/.gitconfig is linked. `git config --global` writes
+  # through a link at ~/.gitconfig into the checkout, and `gh auth login` runs
+  # it, so on Linux that path is a real file which includes this link instead
+  # (home.activation.ensureGitconfig). Provisioning only pulls a clean checkout.
+  gitconfigShared = {
+    darwin = ".gitconfig";
+    linux = ".gitconfig.shared";
+  }.${platform};
   sshConfigOs = {
     darwin = if overlay.onePasswordDesktop then "config-macos" else "config-work";
     linux = "config-linux";
@@ -361,13 +369,14 @@ in
     ".gitignore".source =
       config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/gitignore";
 
-    # Shared git config, with the 1Password signing bits pulled in via its own
+    # Shared git config (at ~/.gitconfig.shared on Linux, see gitconfigShared),
+    # with the 1Password signing bits pulled in via its own
     # `[include] path = ~/.gitconfig.os`. Signing itself is on in the shared
     # file for every profile; only the signer program is per-profile, and a
     # profile without 1Password gets an empty file here (see the .gitconfig.os
     # note in home/.gitconfig.work). Its key always comes from the untracked
     # ~/.gitconfig.local.
-    ".gitconfig".source =
+    ${gitconfigShared}.source =
       config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.gitconfig";
     ".gitconfig.os".source =
       config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/${gitconfigOs}";
@@ -759,6 +768,29 @@ in
         echo "==> Stubbed ${var} in ~/.env -- set its value."
       fi'') secretEnvVars}
   '';
+
+  # ~/.gitconfig on Linux: this machine's own file, untracked, where
+  # `git config --global` and `gh auth login` write. It only has to include the
+  # tracked settings; anything else in it is left alone. git applies it top to
+  # bottom, so what a tool writes below the include wins over the tracked value.
+  #
+  # After linkGeneration, which removes the ~/.gitconfig link an older
+  # generation left. A link that is still there is not home-manager's, and is
+  # removed because git would write the include through it.
+  # tests/gitconfig.test.sh runs this step and a gh sign-in in a scratch home.
+  home.activation.ensureGitconfig = lib.mkIf isLinux (lib.hm.dag.entryAfter [ "linkGeneration" ] ''
+    GITCONFIG="${config.home.homeDirectory}/.gitconfig"
+    GIT="${pkgs.git}/bin/git"
+
+    if [ -L "$GITCONFIG" ]; then
+      $DRY_RUN_CMD ${pkgs.coreutils}/bin/rm -f "$GITCONFIG"
+    fi
+
+    if ! "$GIT" config --file "$GITCONFIG" --fixed-value --get-all include.path \
+      "~/${gitconfigShared}" >/dev/null; then
+      $DRY_RUN_CMD "$GIT" config --file "$GITCONFIG" --add include.path "~/${gitconfigShared}"
+    fi
+  '');
 
   # Keep Claude Code's MCP servers in sync with the shared mcp.json that pi uses
   # (home/.config/mcp/mcp.json, symlinked to ~/.config/mcp/mcp.json). Claude
