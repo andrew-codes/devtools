@@ -33,17 +33,20 @@ while [ $# -gt 0 ]; do
 done
 
 gitconfig="$home_dir/.gitconfig"
+tracked="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/home/.gitconfig"
 # git expands the ~ itself, on every platform.
 # shellcheck disable=SC2088
 include="~/.gitconfig.shared"
 
-# Earlier versions of this repo linked ~/.gitconfig to the tracked file. Remove
-# the link first, or git writes the include through it.
-if [ -L "$gitconfig" ]; then
-  rm -f "$gitconfig"
-fi
-
-if ! git config --file "$gitconfig" --fixed-value --get-all include.path "$include" >/dev/null; then
+if [ ! -e "$gitconfig" ] || [ "$gitconfig" -ef "$tracked" ]; then
+  # Earlier versions of this repo linked ~/.gitconfig to the tracked file, and
+  # git would write the include through that link. mv swaps the link for the new
+  # file in one step, so a failure before it leaves git the config it had.
+  printf '[include]\n\tpath = %s\n' "$include" >"$gitconfig.new"
+  mv -f "$gitconfig.new" "$gitconfig"
+elif ! git config --file "$gitconfig" --fixed-value --get-all include.path "$include" >/dev/null; then
   git config --file "$gitconfig" --add include.path "$include"
-  echo "    ~/.gitconfig now includes the shared settings ($include)"
+else
+  exit 0
 fi
+echo "    ~/.gitconfig now includes the shared settings ($include)"

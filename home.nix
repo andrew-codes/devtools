@@ -772,7 +772,7 @@ in
       export PATH="${pkgs.git}/bin:${pkgs.coreutils}/bin:/usr/bin:/bin"
       $DRY_RUN_CMD ${pkgs.bash}/bin/bash "${dotfiles}/setup/gitconfig.sh" \
         --home "${config.home.homeDirectory}" \
-        || echo "==> WARNING: ensureGitconfig failed (see above); git may be missing the shared settings." >&2
+        || echo "==> WARNING: ensureGitconfig failed (see above). If git is missing the shared settings, run setup/gitconfig.sh." >&2
     )
   '';
 
