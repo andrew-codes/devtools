@@ -62,7 +62,7 @@ is read; otherwise `personal`. Any other value is rejected.
 Commit signing stays on for both profiles: `commit.gpgsign = true` and
 `gpg.format = ssh` are in the shared `home/.gitconfig`, and `work` sets neither a
 signing program nor a key. The key always comes from the untracked
-`~/.gitconfig.local`, which `~/.gitconfig` includes unconditionally, so the
+`~/.gitconfig.local`, which `home/.gitconfig` includes unconditionally, so the
 missing-key reminder (`configuration.nix` on macOS, step 14 on Windows) applies
 to both profiles unchanged.
 
@@ -78,8 +78,8 @@ wezterm", and the repo is cloned with Git for Windows before setup runs).
 
 `home/.gitconfig.windows` and `home/.ssh/config-windows` predate this work and
 were written for WSL. They keep their names and their place in the existing
-`~/.gitconfig` -> `~/.gitconfig.os` include scheme; only their contents moved to
-native Windows.
+`home/.gitconfig` -> `~/.gitconfig.os` include scheme; only their contents moved
+to native Windows.
 
 WSL2 is installed (with no distribution) for one reason: it is Docker
 Desktop's backend, and without it Docker Desktop shows a "WSL not installed"
@@ -209,7 +209,7 @@ config in this repo takes effect with no rebuild - the same contract
 
 | Path | Windows | Decision |
 | --- | --- | --- |
-| `~/.config/wezterm`, `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.pi/agent/*` (except `agents/`), `~/.gitconfig`, `~/.gitignore`, `~/.ssh/config`, `~/.config/mcp/mcp.json` | identical paths | **Implemented.** |
+| `~/.config/wezterm`, `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.pi/agent/*` (except `agents/`), `~/.gitignore`, `~/.ssh/config`, `~/.config/mcp/mcp.json` | identical paths | **Implemented.** |
 | `home.activation.installSubagents`: `setup/subagents.sh` generates `~/.claude/agents/<name>.md`, `~/.pi/agent/agents/<name>.md` and `~/.codex/agents/<name>.toml` from `subagents/<name>.md` plus `subagents/layers/<tool>.yaml` | `setup/windows.sh` step 8 runs the same script | **Implemented.** One bash script for both platforms. The source holds `name`, `description` and the prompt; each layer holds what differs per tool (Claude Code and pi name tools and models differently, Codex takes TOML, no tool list and no Anthropic model, so only `sandbox_mode`). `skip: true` in an agent's block keeps it out of that tool. Layers are YAML read with mikefarah `yq` (`pkgs.yq-go` on the activation PATH; `MikeFarah.yq` on Windows, where step 8 skips with a warning if `yq` is not yet on PATH). Only files the script generated (marker) are rewritten or removed; a same-named file that is not ours is left exactly as it is, counted in one summary line, never warned about per file. Codex skills need nothing extra: it reads `~/.agents/skills`, which both platforms populate. Windows path not executed by the author. |
 | Hand-written skills `skills/<name>/` linked one by one into `~/.agents/skills` and `~/.claude/skills` (generated `home.file` entries in `home.nix`) | `setup/windows.sh` step 8 loops over the same directories with `link` | **Implemented.** The skill and subagent parent directories stay real on both platforms, because third-party installers (`npx skills`, `twg skills install`, pi packages) write into them and a directory symlink would send those writes into this tracked public checkout. Every step that writes into them runs after the links are in place (`linkGeneration` on macOS, after the stale-link removal on Windows). Step 8 replaces a whole-directory link from an earlier run, only when it points into this checkout. A skill deleted from the repo leaves a dangling link on Windows (macOS home-manager removes it); delete it by hand. Windows path not executed by the author. |
 | `home.activation.installThirdPartySkills`: `setup/third-party-skills.sh` installs `third-party-skills.txt` (`<owner/repo> <git ref> <skill>`) with `npx skills@1.8.0 add owner/repo#ref -s skill -g`, and removes skills dropped from the list | `setup/windows.sh` step 8 runs the same script | **Implemented.** One bash script shared by both platforms. What was installed is recorded in `~/.local/state/devtools/third-party-skills`, so an unchanged manifest costs no network. Needs `npx`, which both platforms have by then. Windows path not executed by the author. |
@@ -219,6 +219,7 @@ config in this repo takes effect with no rebuild - the same contract
 | `~/.config/zsh/bin-completion` | `~/.config/bash/bin-completion` | **Implemented, moved.** bash, not zsh. |
 | `~/.config/herdr` | `~/.config/herdr` only | **Implemented, single link.** herdr's Windows config path is undocumented upstream, but the `%APPDATA%\herdr` candidate is deliberately not linked: `%APPDATA%\<app>` is where a Windows app writes runtime state, and those writes would follow the symlink into this tracked public checkout. If herdr turns out to read `%APPDATA%`, copy the config there rather than linking it. |
 | `~/.claude/hooks/fm-notify.sh` (Notification hook that notifies only for the firstmate session; registered per project in the firstmate checkout, never globally) | - | **Skipped.** macOS-only: it needs `terminal-notifier` and WezTerm's macOS bundle id, and exits quietly on any other OS. It is deliberately not linked on Windows. The herdr `toast`/`sound` settings that silence every other sender live in `~/.config/herdr/config.toml`, which is linked on both platforms. |
+| `home.activation.ensureGitconfig`: `setup/gitconfig.sh` makes `~/.gitconfig` the machine's own file, which includes `~/.gitconfig.shared` (link to `home/.gitconfig`) | `setup/windows.sh` step 8 links `~/.gitconfig.shared` and runs the same script | **Implemented.** `git config --global` and `gh auth login` write machine-specific paths into `~/.gitconfig`; through a link they would land in the tracked file and break the other platforms. The script replaces a link left by an earlier run, adds the include when it is missing and leaves the rest of the file alone, so a file that was there before setup stays instead of moving to `.bak`. The git config part of `setup/windows.sh` ran on Windows 11 in Git for Windows' bash, with a `gh` sign-in before and after. |
 | `~/.gitconfig.os` | `home/.gitconfig.windows` (`personal`) or `home/.gitconfig.work` (`work`) | **Implemented.** Same include scheme as macOS. The file was `~/.gitconfig-os` (and `home/.gitconfig-*`) before the rename; step 8 removes a stale `~/.gitconfig-os` only when it is a link into this repo's `home/`, and otherwise warns and leaves it. |
 | `~/.ssh/config-os` | `home/.ssh/config-windows` (`personal`) or `home/.ssh/config-work` (`work`) | **Implemented.** Same include scheme as macOS. |
 | `~/.gitconfig.local` (untracked signing key and `user.email`) | same; on `personal` also `gpg.ssh.program` | **Implemented.** The tracked `.gitconfig` sets no `user.email`; step 14 prints a reminder with the `git config --file` command when the file lacks one. The 1Password signer path embeds the username, so the script resolves and writes it there rather than tracking it. `work` writes nothing there; the key is added by hand. |
@@ -259,7 +260,7 @@ priority order:
    config there - never link it, or herdr's own state writes land in this repo.
 5. **1Password `agent.toml`** (`personal` profile) names the `andrew-mbp` key
    item. Add this machine's item to `home/.config/1Password/ssh/agent.toml`.
-6. **`core.editor = zed --wait`** in the shared `~/.gitconfig` assumes Zed,
+6. **`core.editor = zed --wait`** in the shared `home/.gitconfig` assumes Zed,
    which both platforms now install. `home/bin/oproj` calls `code`, which
    neither installs. Open a new shell on Windows after setup so the `zed` shim
    is on PATH.
@@ -378,6 +379,7 @@ what to watch.
 | `programs.zsh`, `programs.starship`, oh-my-zsh, aliases, `~/.env` loader, `home.sessionPath` | same | **Implemented.** Unchanged. |
 | `SSH_AUTH_SOCK` -> 1Password socket (`personal`) | - | **Skipped** under both profiles. It would shadow the forwarded agent. |
 | `~/.1password/agent.sock` link, `~/.config/1Password/ssh/agent.toml` | - | **Skipped.** Desktop agent only (`onePasswordDesktop`). |
+| `~/.gitconfig.shared` -> `home/.gitconfig`, included by the machine's own `~/.gitconfig` (`setup/gitconfig.sh`) | same | **Implemented.** Same link and activation step. home-ops only pulls devtools when the checkout is clean, so gh's sign-in must not write into it. |
 | `~/.gitconfig.os` -> `.gitconfig.macos` / `.gitconfig.work` | `home/.gitconfig.linux`, **both** profiles | **Implemented.** The selector in `home.nix` is now an explicit table per OS (`gitconfigOs`, `sshConfigOs`) instead of "macOS, else Windows", so Linux cannot fall through to the Windows files. The profile does not choose on Linux: no 1Password desktop either way. The file sets `core.editor = nvim` (see `zed`) and nothing 1Password. |
 | `~/.ssh/config-os` -> `config-macos` / `config-work` | `home/.ssh/config-linux`, both profiles | **Implemented.** Empty: no `IdentityAgent`, so ssh uses the forwarded agent. |
 | `~/.gitconfig.local` | same | **Implemented.** Untracked, never written. |

@@ -85,7 +85,7 @@ in
     # user.signingkey and user.email are machine-specific (each dev machine has
     # its own SSH signing key, and this repo is public so the address is not
     # tracked), so neither is symlinked by this repo -- they're pulled in via
-    # ~/.gitconfig's `[include] path = ~/.gitconfig.local`.
+    # home/.gitconfig's `[include] path = ~/.gitconfig.local`.
     if [ ! -f "/Users/${user}/.gitconfig.local" ]; then
       echo ""
       echo "==================================================================="
@@ -98,7 +98,7 @@ in
     fi
 
     # Warning only: activation carries on. A machine that predates this check
-    # got its address from the tracked ~/.gitconfig, which no longer sets one.
+    # got its address from the tracked home/.gitconfig, which no longer sets one.
     if ! ${pkgs.git}/bin/git config --file "/Users/${user}/.gitconfig.local" --get user.email >/dev/null 2>&1; then
       echo ""
       echo "==================================================================="

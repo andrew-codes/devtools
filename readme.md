@@ -98,7 +98,7 @@ Not every machine gets the same tools: a work machine may not be allowed 1Passwo
 
 The overlay lives in `profiles.nix` (and is repeated by hand in `setup/windows.sh`, since Nix cannot run there). The `work` profile also drops everything that existed only to serve 1Password: the `SSH_AUTH_SOCK` override, the `~/.1password/agent.sock` link, the `~/.config/1Password/ssh/agent.toml` link, the `op-ssh-sign` signer and `core.sshCommand` pin in the OS-specific git config, the 1Password `IdentityAgent` in the OS-specific ssh config, and on Windows the OpenSSH client step and 1Password signing step.
 
-Commit signing stays on for both: `commit.gpgsign` and `gpg.format = ssh` are in the shared `home/.gitconfig`. The `work` profile sets no signer program and no key; the key comes only from `~/.gitconfig.local`, which `~/.gitconfig` includes unconditionally and which is never tracked. Add yours there after setup (the same reminder printed for `personal`).
+Commit signing stays on for both: `commit.gpgsign` and `gpg.format = ssh` are in the shared `home/.gitconfig`. The `work` profile sets no signer program and no key; the key comes only from `~/.gitconfig.local`, which `home/.gitconfig` includes unconditionally and which is never tracked. Add yours there after setup (the same reminder printed for `personal`).
 
 **Choosing a profile.** `setup.sh`, `setup/macOS.sh`, `setup/windows.sh`, `setup/linux.sh` and `rebuild.sh` all accept `--profile personal|work` and reject anything else. The choice is written to `~/.config/devtools/profile` (outside the repo, one word) and read back when no flag is given; with neither, it is `personal`. On macOS `rebuild.sh` builds the flake output for that profile -- `mac-personal` or `mac-work`; plain `mac` is kept and is the personal one.
 
@@ -240,10 +240,15 @@ On Windows, `setup/windows.sh` installs the same pinned `twg` version with Atlas
 Git config is layered so shared settings stay tracked while machine-specific and OS-specific values do not:
 
 ```text
-~/.gitconfig          tracked, shared settings
-  -> ~/.gitconfig.os      1Password signing paths (empty for the work profile)
-  -> ~/.gitconfig.local   machine-specific signing key and user.email, untracked
+~/.gitconfig              this machine's own file, untracked
+  -> ~/.gitconfig.shared      tracked, shared settings (home/.gitconfig)
+       -> ~/.gitconfig.os         1Password signing paths (empty for the work profile)
+       -> ~/.gitconfig.local      machine-specific signing key and user.email, untracked
 ```
+
+`~/.gitconfig` is never part of this repo, on any platform. `git config --global` and `gh auth login` write to it, and what they write holds paths that only work on that machine. Setup only makes sure that it includes `~/.gitconfig.shared` (`setup/gitconfig.sh`) and leaves everything else in it alone. A value below the include wins over the shared one.
+
+Put a setting for one machine in `~/.gitconfig.local`, and one for an operating system in that system's `home/.gitconfig.<os>` file. `home/.gitconfig` holds the shared defaults, never a path of one machine.
 
 `~/.gitconfig.os` points at `home/.gitconfig.macos`, `home/.gitconfig.windows` or `home/.gitconfig.linux` depending on the platform, or at the empty `home/.gitconfig.work` on the work profile (on macOS and Windows; Linux has no 1Password desktop app under either profile, so it always takes its own file). SSH follows the same pattern: a tracked `~/.ssh/config` includes an untracked `~/.ssh/config.local` for personal hosts and `~/.ssh/config-os` (`config-macos`, `config-windows`, `config-linux` or the empty `config-work`). Both Includes sit above every `Host` block, so they apply to every host. ssh keeps the first value it reads, so `config.local` wins over `config-os`, and both win over the tracked hosts.
 

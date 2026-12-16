@@ -51,7 +51,7 @@
             home-manager.useUserPackages = true;
             # home-manager refuses to clobber a file it didn't create, which
             # otherwise aborts the switch on a machine that already has a real
-            # ~/.zshrc, ~/.gitconfig, etc. Move the existing file aside as
+            # ~/.zshrc, ~/.gitignore, etc. Move the existing file aside as
             # <name>.bak instead of failing.
             home-manager.backupFileExtension = "bak";
             home-manager.extraSpecialArgs = {

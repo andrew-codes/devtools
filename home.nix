@@ -367,7 +367,9 @@ in
     # profile without 1Password gets an empty file here (see the .gitconfig.os
     # note in home/.gitconfig.work). Its key always comes from the untracked
     # ~/.gitconfig.local.
-    ".gitconfig".source =
+    #
+    # Never link ~/.gitconfig itself: tools write to it (setup/gitconfig.sh).
+    ".gitconfig.shared".source =
       config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.gitconfig";
     ".gitconfig.os".source =
       config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/${gitconfigOs}";
@@ -758,6 +760,20 @@ in
         $DRY_RUN_CMD "$TEE" -a "$ENV_FILE" >/dev/null <<< '${var}='
         echo "==> Stubbed ${var} in ~/.env -- set its value."
       fi'') secretEnvVars}
+  '';
+
+  # ~/.gitconfig: the machine's own file, where `git config --global` and
+  # `gh auth login` write, made to include ~/.gitconfig.shared. The work is in
+  # setup/gitconfig.sh, shared with setup/windows.sh and read through
+  # ~/.dotfiles. After linkGeneration, which removes the ~/.gitconfig link an
+  # older generation left.
+  home.activation.ensureGitconfig = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
+    (
+      export PATH="${pkgs.git}/bin:${pkgs.coreutils}/bin:/usr/bin:/bin"
+      $DRY_RUN_CMD ${pkgs.bash}/bin/bash "${dotfiles}/setup/gitconfig.sh" \
+        --home "${config.home.homeDirectory}" \
+        || echo "==> WARNING: ensureGitconfig failed (see above). If git is missing the shared settings, run setup/gitconfig.sh." >&2
+    )
   '';
 
   # Keep Claude Code's MCP servers in sync with the shared mcp.json that pi uses
