@@ -77,11 +77,11 @@ else
   activate() { in_home bash "$checkout/setup/gitconfig.sh" --home "$home"; }
 fi
 
-activate
-in_home gh auth setup-git
+activate || fail=1
+in_home gh auth setup-git || fail=1
 check "gh's sign-in leaves the checkout clean" "" "$(git -C "$checkout" status --porcelain)"
 
-activate
+activate || fail=1
 helper="$(in_home git config --get-urlmatch credential.helper https://github.com || true)"
 check "git asks gh for the GitHub credential, also after a rebuild" "auth git-credential" "${helper#* }"
 check "git still reads the tracked settings" "main" "$(in_home git config init.defaultBranch || true)"
