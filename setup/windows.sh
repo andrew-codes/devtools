@@ -762,7 +762,10 @@ else
     warn "setup/subagents.sh finished with warnings; see the messages above"
 fi
 link "$DOTFILES/home/gitignore" "$HOME/.gitignore"
-link "$DOTFILES/home/.gitconfig" "$HOME/.gitconfig"
+link "$DOTFILES/home/.gitconfig" "$HOME/.gitconfig.shared"
+# ~/.gitconfig itself is never linked: tools write this machine's paths into it.
+bash "$SCRIPT_DIR/setup/gitconfig.sh" --home "$HOME" ||
+  warn "setup/gitconfig.sh failed; git may be missing the shared settings"
 # ~/.gitconfig.os used to be ~/.gitconfig-os. Drop the old link, but only when
 # it is a link into this repo's home/; a regular file or a link elsewhere is the
 # user's, so warn and leave it.
