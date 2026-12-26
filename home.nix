@@ -195,6 +195,14 @@ in
     autosuggestion.enable = true;      # ghost text from history
     syntaxHighlighting.enable = true;  # commands turn green when valid
 
+    # home.sessionPath prepends entries. Keep Homebrew behind Nix and user commands.
+    envExtra = lib.optionalString isDarwin ''
+      case ":$PATH:" in
+        *:/opt/homebrew/bin:*) ;;
+        *) export PATH="''${PATH:+$PATH:}/opt/homebrew/bin" ;;
+      esac
+    '';
+
     # oh-my-zsh comes from the nixpkgs `oh-my-zsh` package (no curl|sh clone);
     # home-manager points $ZSH at the store path and sources oh-my-zsh.sh.
     # `theme` is left at its "" default on purpose: an empty ZSH_THEME loads no

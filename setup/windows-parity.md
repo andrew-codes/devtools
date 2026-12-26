@@ -196,6 +196,7 @@ and what HO-243 requires WezTerm to launch. `home/.bashrc` is the peer of
 | `EZA_COLORS` (Dracula, "universal" value) | page's Windows value, `setx` in `setup/windows.sh` plus `EZA_WINDOWS_ATTRIBUTES` and `EZA_ICONS_AUTO`, and exported in `~/.bashrc` | **Implemented.** Windows deliberately uses the page's shorter Windows set, not the macOS one. |
 | `~/.env` sourcing + unset-secret warning | same in `~/.bashrc` | **Implemented.** |
 | `home.sessionPath` (`~/.local/bin`, `~/.volta/bin`, `~/go/bin`) | same, re-added idempotently in `~/.bashrc` | **Implemented.** The *Windows* user PATH is deliberately left alone; winget and Volta manage their own entries. |
+| `/opt/homebrew/bin` appended to `PATH` in `~/.zshenv` | - | **Skipped.** Homebrew is macOS-only. |
 | `EDITOR`, `REPO_HOME`, `VOLTA_HOME` | same | **Implemented.** |
 | `SSH_AUTH_SOCK` -> 1Password socket (macOS `personal` only) | - | **Skipped.** 1Password on Windows serves the OpenSSH agent named pipe, which Git's bundled ssh cannot speak. `.gitconfig.windows` routes git through the native `ssh.exe`, which finds the pipe with no variable set. |
 | `bin-completion` via `bashcompinit` | sourced natively from `~/.config/bash/bin-completion` | **Implemented.** They were already bash `complete -F` scripts. |
@@ -376,7 +377,8 @@ what to watch.
 
 | macOS | Linux | Decision |
 | --- | --- | --- |
-| `programs.zsh`, `programs.starship`, oh-my-zsh, aliases, `~/.env` loader, `home.sessionPath` | same | **Implemented.** Unchanged. |
+| Shared zsh settings, `programs.starship`, oh-my-zsh, aliases, `~/.env` loader, `home.sessionPath` | same | **Implemented.** Unchanged. |
+| `/opt/homebrew/bin` appended to `PATH` in `~/.zshenv` | - | **Skipped.** Linux does not use Homebrew. |
 | `SSH_AUTH_SOCK` -> 1Password socket (`personal`) | - | **Skipped** under both profiles. It would shadow the forwarded agent. |
 | `~/.1password/agent.sock` link, `~/.config/1Password/ssh/agent.toml` | - | **Skipped.** Desktop agent only (`onePasswordDesktop`). |
 | `~/.gitconfig.shared` -> `home/.gitconfig`, included by the machine's own `~/.gitconfig` (`setup/gitconfig.sh`) | same | **Implemented.** Same link and activation step. home-ops only pulls devtools when the checkout is clean, so gh's sign-in must not write into it. |
