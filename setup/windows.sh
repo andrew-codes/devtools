@@ -625,7 +625,7 @@ for _eza_var in \
 done
 unset _eza_var _eza_name _eza_value _eza_current
 
-if have_file "$VOLTA_HOME/bin/npm"; then
+if have_file "$VOLTA_HOME/bin/npm" || command -v npm >/dev/null 2>&1; then
   echo "    node (installed)"
 elif command -v volta >/dev/null 2>&1; then
   echo "    node (installing latest LTS via volta)"
@@ -635,13 +635,20 @@ else
 fi
 
 if have_file "$VOLTA_HOME/bin/npm"; then
+  NPM="$VOLTA_HOME/bin/npm"
+elif command -v npm >/dev/null 2>&1; then
+  NPM="$(command -v npm)"
+else
+  NPM=""
+fi
+if [ -n "$NPM" ]; then
   for pkg in "${GLOBAL_NPM_PACKAGES[@]}"; do
     # Each entry is a semver range; npm no-ops when the installed version
     # already satisfies it, so this is both the install and the upgrade path.
     # --ignore-scripts skips install-time lifecycle scripts, a common
     # supply-chain vector, exactly as home.nix does.
     echo "    npm -g $pkg"
-    "$VOLTA_HOME/bin/npm" install -g --ignore-scripts "$pkg" >/dev/null ||
+    "$NPM" install -g --ignore-scripts "$pkg" >/dev/null ||
       warn "npm could not install $pkg"
   done
 fi
@@ -950,8 +957,13 @@ echo "==> Step 11: AXI ambient-context hooks"
 # reinstall, so running it every time is a no-op once everything is in place.
 for tool in "${AXI_AMBIENT_CONTEXT_TOOLS[@]}"; do
   if have_file "$VOLTA_HOME/bin/$tool"; then
+    AXI_TOOL="$VOLTA_HOME/bin/$tool"
+  else
+    AXI_TOOL="$(command -v "$tool" || true)"
+  fi
+  if [ -n "$AXI_TOOL" ]; then
     echo "    $tool setup hooks"
-    "$VOLTA_HOME/bin/$tool" setup hooks >/dev/null ||
+    "$AXI_TOOL" setup hooks >/dev/null ||
       warn "\`$tool setup hooks\` failed; agents start without its ambient context"
   fi
 done
