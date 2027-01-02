@@ -38,6 +38,7 @@
   Send questions to Firstmate through the channel your brief names.
   A Lavish review loop is allowed only when your brief offers it.
 - When spawned as a Firstmate crewmate, use the firstmate-crew-model-fit skill once near the start of a task to check whether your assigned model fits the task.
-- For any screenshot, browser automation, or visual/UI verification task, ALWAYS use the `chrome-devtools-axi` CLI.
+- For any screenshot, browser automation, or visual/UI verification task, use the `chrome-devtools-axi` CLI first.
   It runs headless by default and captures via the DevTools Protocol, never the real screen.
-  If `chrome-devtools-axi` is missing or a command fails, say so and stop - do not fall back to an OS-level screenshot tool.
+  If `chrome-devtools-axi` cannot satisfy the request, such as for touch emulation, or it is missing or a command fails, use Chrome directly for that part and say in your report that you did and why.
+  Whichever one you use, never capture the real screen or use an OS-level screenshot tool.
